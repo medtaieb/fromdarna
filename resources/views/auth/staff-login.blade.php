@@ -33,48 +33,27 @@
         </div>
     @enderror
 
-    {{-- Sélecteur de compte démo rapide pour tester --}}
-    <div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px">
-        <span style="font-size:12.5px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.03em">
-            ⚡ Remplissage rapide (comptes démo) :
-        </span>
-        <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:6px">
-            <button type="button" class="btn ghost sm" onclick="fillStaff('partenaire@fromdarna.tn', 'password')" style="padding:0 8px;font-size:12.5px;height:34px;justify-content:center" title="Accéder au portail restaurant">
-                🍲 Partenaire
-            </button>
-            <button type="button" class="btn ghost sm" onclick="fillStaff('livreur@fromdarna.tn', 'password')" style="padding:0 8px;font-size:12.5px;height:34px;justify-content:center" title="Accéder au portail coursier">
-                🛵 Livreur
-            </button>
-            <button type="button" class="btn ghost sm" onclick="fillStaff('ops@fromdarna.tn', 'password')" style="padding:0 8px;font-size:12.5px;height:34px;justify-content:center" title="Accéder à la console Ops (+ MFA)">
-                ⚙️ Ops / Admin
-            </button>
-        </div>
-    </div>
-
     <div style="display:flex;flex-direction:column;gap:6px">
         <label for="staffEmail" style="font-weight:700;font-size:14px;color:var(--tx)">Email professionnel</label>
         <input 
             id="staffEmail"
             type="email" 
             name="email" 
-            value="{{ old('email', 'partenaire@fromdarna.tn') }}" 
-            placeholder="nom@fromdarna.tn" 
+            value="{{ old('email') }}" 
+            placeholder="votre-email@exemple.tn" 
             required 
             autocomplete="email"
         >
     </div>
 
     <div style="display:flex;flex-direction:column;gap:6px">
-        <div style="display:flex;justify-content:space-between;align-items:center">
-            <label for="staffPassword" style="font-weight:700;font-size:14px;color:var(--tx)">Mot de passe</label>
-            <span class="mut" style="font-size:12px">Démo : <code>password</code></span>
-        </div>
+        <label for="staffPassword" style="font-weight:700;font-size:14px;color:var(--tx)">Mot de passe</label>
         <input 
             id="staffPassword"
             type="password" 
             name="password" 
-            value="password"
-            placeholder="••••••••" 
+            value=""
+            placeholder="••••••••••••" 
             required 
             autocomplete="current-password"
         >
@@ -93,13 +72,4 @@
         </a>
     </div>
 </form>
-
-@push('scripts')
-<script>
-function fillStaff(email, pwd) {
-    document.getElementById('staffEmail').value = email;
-    document.getElementById('staffPassword').value = pwd;
-}
-</script>
-@endpush
 @endsection

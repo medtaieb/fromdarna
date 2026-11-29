@@ -20,33 +20,40 @@
         <h2 style="margin:0;">Versements dus aux restaurants partenaires</h2>
     </div>
 
-    <x-table :headers="['Restaurant & Zone', 'Commandes livrées', 'Ventes brutes (plats)', 'Commission FromDarna', 'Net à verser au partenaire', 'Statut']">
-        @foreach ($stores as $p)
-            <tr>
-                <td>
-                    <b>{{ $p['store']->name }}</b>
-                    <div class="mut" style="font-size:0.8rem;">📍 {{ $p['store']->zone?->name ?? 'Grombalia' }} · {{ ($p['store']->commission_bps ?? 1200) / 100 }} %</div>
-                </td>
-                <td>
-                    <b>{{ $p['count'] }} commande(s)</b>
-                </td>
-                <td>
-                    <strong>{{ \App\Support\Money::tnd($p['sales']) }}</strong>
-                </td>
-                <td style="color:#C41317;">
-                    − {{ \App\Support\Money::tnd($p['commission']) }}
-                </td>
-                <td>
-                    <strong style="color:var(--olive);font-size:1.05rem;">{{ \App\Support\Money::tnd($p['net']) }}</strong>
-                </td>
-                <td>
-                    <x-badge :type="$p['net'] > 0 ? 'o' : 'g'">
-                        {{ $p['status'] }}
-                    </x-badge>
-                </td>
-            </tr>
-        @endforeach
-    </x-table>
+    @if($stores->isEmpty())
+        <div style="text-align:center;padding:40px 20px;">
+            <span style="font-size:2.5rem;">💳</span>
+            <p class="mut" style="margin-top:8px;">Aucun versement à traiter pour le moment. Les montants apparaîtront automatiquement dès que les restaurants réaliseront des commandes livrées.</p>
+        </div>
+    @else
+        <x-table :headers="['Restaurant & Zone', 'Commandes livrées', 'Ventes brutes (plats)', 'Commission FromDarna', 'Net à verser au partenaire', 'Statut']">
+            @foreach ($stores as $p)
+                <tr>
+                    <td>
+                        <b>{{ $p['store']->name }}</b>
+                        <div class="mut" style="font-size:0.8rem;">📍 {{ $p['store']->zone?->name ?? 'Grombalia' }} · {{ ($p['store']->commission_bps ?? 1200) / 100 }} %</div>
+                    </td>
+                    <td>
+                        <b>{{ $p['count'] }} commande(s)</b>
+                    </td>
+                    <td>
+                        <strong>{{ \App\Support\Money::tnd($p['sales']) }}</strong>
+                    </td>
+                    <td style="color:#C41317;">
+                        − {{ \App\Support\Money::tnd($p['commission']) }}
+                    </td>
+                    <td>
+                        <strong style="color:var(--olive);font-size:1.05rem;">{{ \App\Support\Money::tnd($p['net']) }}</strong>
+                    </td>
+                    <td>
+                        <x-badge :type="$p['net'] > 0 ? 'o' : 'g'">
+                            {{ $p['status'] }}
+                        </x-badge>
+                    </td>
+                </tr>
+            @endforeach
+        </x-table>
+    @endif
 </x-card>
 
 <x-card style="margin-top:20px;">
