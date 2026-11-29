@@ -23,6 +23,10 @@ Route::post('/equipe/connexion', [AuthController::class, 'staffAttempt'])->name(
 Route::get('/equipe/verification', [AuthController::class, 'showMfaForm'])->name('staff.mfa');
 Route::post('/equipe/verification', [AuthController::class, 'checkMfa'])->name('staff.mfa.check');
 
+// ── Candidature livreur (Public) ──────────────────────────
+Route::get('/devenir-livreur', [CourierController::class, 'showApplyForm'])->name('courier.apply');
+Route::post('/devenir-livreur', [CourierController::class, 'submitApply'])->name('courier.apply.submit');
+
 Route::match(['get', 'post'], '/deconnexion', [AuthController::class, 'logout'])->name('logout');
 Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout']);
 
@@ -108,6 +112,8 @@ Route::prefix('ops')->middleware(['auth', 'role:ops,admin,finance'])->group(func
     Route::post('/zones/{zone}/toggle', [OpsController::class, 'zoneToggleStatus'])->name('ops.zones.toggle');
 
     Route::get('/livreurs', [OpsController::class, 'couriers'])->name('ops.couriers');
+    Route::post('/livreurs/candidatures/{application}/valider', [OpsController::class, 'approveCourierApplication'])->name('ops.couriers.applications.approve');
+    Route::post('/livreurs/candidatures/{application}/rejeter', [OpsController::class, 'rejectCourierApplication'])->name('ops.couriers.applications.reject');
     Route::post('/livreurs/cash-drop/{drop}/validate', [OpsController::class, 'validateCashDrop'])->name('ops.couriers.drop.validate');
 
     Route::get('/clients', [OpsController::class, 'customers'])->name('ops.customers');

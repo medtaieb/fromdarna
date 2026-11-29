@@ -201,6 +201,27 @@ class AuthController extends Controller
                 ])->onlyInput('email');
             }
 
+            // Vérification du statut du compte (pending / suspended)
+            if ($user->status === 'pending') {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()->withErrors([
+                    'email' => "Votre candidature de livreur est en cours d'examen par l'administration FromDarna. Votre compte sera activé dès validation.",
+                ])->onlyInput('email');
+            }
+
+            if ($user->status === 'suspended') {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()->withErrors([
+                    'email' => 'Ce compte a été suspendu par l\'administration FromDarna.',
+                ])->onlyInput('email');
+            }
+
             // Si c'est l'équipe Ops, on demande le code de sécurité MFA
             if ($user->isOps()) {
                 session(['mfa_pending' => true]);

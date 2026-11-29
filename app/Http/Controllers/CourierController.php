@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CourierApplication;
 use App\Models\CourierCashDrop;
 use App\Models\CourierLocation;
 use App\Models\Order;
 use App\Models\OrderIncident;
 use App\Models\User;
+use App\Models\Zone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 
 class CourierController extends Controller
 {
@@ -302,5 +305,70 @@ class CourierController extends Controller
         ]);
 
         return redirect()->route('courier.incident')->with('success', "Incident #{$incident->id} transmis en direct à l'équipe Ops. Vous serez contacté(e) rapidement.");
+    }
+
+    /**
+     * Formulaire public de candidature livreur
+     */
+    public function showApplyForm()
+    {
+        $zones = Zone::where('is_active', true)->get();
+        return view('courier.apply', compact('zones'));
+    }
+
+    /**
+     * Traitement de la candidature livreur
+     */
+    public function submitApply(Request $request)
+    {
+        $validated = $request->validate([
+            'name'                  => 'required|string|max:100',
+            'phone'                 => 'required|string|min:8|max:20|unique:users,phone',
+            'email'                 => 'required|email|max:100|unique:users,email',
+            'password'              => 'required|string|min:6|confirmed',
+            'zone_id'               => 'required|exists:zones,id',
+            'vehicle_type'          => 'required|in:scooter,moto,voiture,velo',
+            'cin_number'            => 'required|string|max:20',
+            'notes'                 => 'nullable|string|max:1000',
+        ], [
+            'name.required'         => 'Veuillez indiquer votre nom complet.',
+            'phone.required'        => 'Le numéro de téléphone est obligatoire.',
+            'phone.unique'          => 'Ce numéro de téléphone est déjà enregistré dans notre système.',
+            'email.required'        => 'L\'adresse email est obligatoire.',
+            'email.unique'          => 'Cet email est déjà associé à un compte.',
+            'password.required'     => 'Veuillez choisir un mot de passe sécurisé.',
+            'password.confirmed'    => 'La confirmation du mot de passe ne correspond pas.',
+            'password.min'          => 'Le mot de passe doit comporter au moins 6 caractères.',
+            'zone_id.required'      => 'Veuillez sélectionner votre ville / zone de livraison principale.',
+            'vehicle_type.required' => 'Veuillez préciser le moyen de transport utilisé.',
+            'cin_number.required'   => 'Le numéro de carte d\'identité nationale (CIN) est obligatoire.',
+        ]);
+
+        // 1. Création de l'utilisateur avec rôle courier et statut 'pending' (attente validation Admin)
+        $user = User::create([
+            'name'     => $validated['name'],
+            'phone'    => $validated['phone'],
+            'email'    => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role'     => 'courier',
+            'status'   => 'pending',
+        ]);
+
+        // 2. Création de la fiche de candidature
+        $application = CourierApplication::create([
+            'user_id'      => $user->id,
+            'zone_id'      => $validated['zone_id'],
+            'name'         => $validated['name'],
+            'phone'        => $validated['phone'],
+            'email'        => $validated['email'],
+            'vehicle_type' => $validated['vehicle_type'],
+            'cin_number'   => $validated['cin_number'],
+            'notes'        => $validated['notes'] ?? null,
+            'status'       => 'pending',
+        ]);
+
+        return redirect()->route('courier.apply')
+            ->with('application_submitted', true)
+            ->with('applicant_name', $validated['name']);
     }
 }

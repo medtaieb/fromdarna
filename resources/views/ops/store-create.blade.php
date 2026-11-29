@@ -51,6 +51,21 @@
                 <input type="checkbox" name="is_open" value="1" {{ old('is_open', true) ? 'checked' : '' }}>
                 <strong>Activer et ouvrir immédiatement aux commandes en ligne</strong>
             </label>
+
+            <div style="margin-top:18px;padding-top:14px;border-top:1px dashed #E5DCCF;">
+                <h3 style="margin:0 0 8px 0;font-size:1rem;color:var(--olive);">👤 Compte Partenaire (Accès Portail Restaurant)</h3>
+                <p class="mut" style="font-size:0.8rem;margin:0 0 12px 0;">
+                    Renseignez les identifiants pour permettre au restaurateur de se connecter sur son espace <code>/partenaire</code> avec son email et mot de passe.
+                </p>
+                <div class="grid g2">
+                    <x-field label="Nom du gérant" name="manager_name" :value="old('manager_name')" placeholder="Ex: Karim Ben Salah" />
+                    <x-field label="Email de connexion pro" name="manager_email" type="email" :value="old('manager_email')" placeholder="contact@restaurant.tn" />
+                </div>
+                <div class="grid g2">
+                    <x-field label="Mot de passe initial" name="manager_password" type="text" :value="old('manager_password')" placeholder="Ex: Resto2026!" helper="Optionnel (défaut: fromdarna123)" />
+                    <x-field label="Téléphone mobile gérant" name="manager_phone" :value="old('manager_phone')" placeholder="+216 98 000 000" />
+                </div>
+            </div>
         </x-card>
 
         <x-card>

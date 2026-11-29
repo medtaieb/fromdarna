@@ -91,6 +91,24 @@
                 </a>
             </div>
 
+            <div style="margin-top:16px;padding-top:14px;border-top:1px dashed #ccc;">
+                <h3 style="margin:0 0 6px 0;font-size:0.95rem;color:var(--olive);">👤 Compte Gérant Partenaire</h3>
+                @if($store->user)
+                    <div style="font-size:0.85rem;line-height:1.5;">
+                        <div><b>Nom :</b> {{ $store->user->name }}</div>
+                        <div><b>Email :</b> {{ $store->user->email }}</div>
+                        @if($store->user->phone)
+                            <div><b>Téléphone :</b> {{ $store->user->phone }}</div>
+                        @endif
+                        <div class="mut" style="font-size:0.75rem;margin-top:4px;">Statut : <span class="bd g">{{ $store->user->status }}</span> · Rôle : {{ $store->user->role }}</div>
+                    </div>
+                @else
+                    <p class="mut" style="font-size:0.85rem;margin:0;">
+                        Aucun compte gérant spécifique n'est rattaché. Le restaurant utilise l'accès partenaire par défaut.
+                    </p>
+                @endif
+            </div>
+
             <div style="margin-top:20px;padding-top:16px;border-top:1px solid #ddd;">
                 <h3 style="color:#C41317;margin-bottom:6px;">Zone de danger</h3>
                 <p class="mut" style="font-size:0.85rem;margin-bottom:10px;">Supprimer définitivement cet établissement ainsi que tous ses menus et options.</p>

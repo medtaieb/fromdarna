@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\CourierApplication;
 use App\Models\CourierCashDrop;
 use App\Models\CourierLocation;
 use App\Models\Order;
@@ -13,6 +14,7 @@ use App\Models\User;
 use App\Models\Zone;
 use App\Support\Money;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class OpsController extends Controller
@@ -354,12 +356,24 @@ class OpsController extends Controller
     }
 
     /**
-     * Gestion et supervision des livreurs & remises de cash
+     * Gestion et supervision des livreurs, candidatures & remises de cash
      */
     public function couriers()
     {
         $couriers = User::where('role', 'courier')
+            ->where('status', 'active')
             ->with(['courierLocation'])
+            ->get();
+
+        $pendingApplications = CourierApplication::with(['zone', 'user'])
+            ->where('status', 'pending')
+            ->latest()
+            ->get();
+
+        $reviewedApplications = CourierApplication::with(['zone', 'user', 'reviewer'])
+            ->whereIn('status', ['approved', 'rejected'])
+            ->latest()
+            ->take(10)
             ->get();
 
         $pendingDrops = CourierCashDrop::where('status', 'pending')
@@ -373,7 +387,65 @@ class OpsController extends Controller
             ->take(10)
             ->get();
 
-        return view('ops.couriers', compact('couriers', 'pendingDrops', 'validatedDrops'));
+        return view('ops.couriers', compact('couriers', 'pendingApplications', 'reviewedApplications', 'pendingDrops', 'validatedDrops'));
+    }
+
+    /**
+     * Valider et activer une candidature de livreur
+     */
+    public function approveCourierApplication(Request $request, CourierApplication $application)
+    {
+        $application->update([
+            'status'      => 'approved',
+            'reviewed_by' => auth()->id() ?? 1,
+            'reviewed_at' => now(),
+        ]);
+
+        if ($application->user) {
+            $application->user->update([
+                'status' => 'active',
+                'role'   => 'courier',
+            ]);
+
+            // Initialiser la géolocalisation du livreur dans sa zone
+            CourierLocation::firstOrCreate(
+                ['user_id' => $application->user_id],
+                [
+                    'latitude'     => $application->zone?->latitude ?? 36.6175,
+                    'longitude'    => $application->zone?->longitude ?? 10.4990,
+                    'heading'      => 0,
+                    'speed'        => 0,
+                    'battery'      => 100,
+                    'is_online'    => false,
+                    'last_ping_at' => now(),
+                ]
+            );
+        }
+
+        return back()->with('success', "Candidature de {$application->name} validée avec succès ! Le livreur est désormais actif et peut se connecter.");
+    }
+
+    /**
+     * Rejeter une candidature de livreur
+     */
+    public function rejectCourierApplication(Request $request, CourierApplication $application)
+    {
+        $reason = $request->input('reason', 'Dossier non retenu par l\'administration');
+
+        $application->update([
+            'status'           => 'rejected',
+            'rejection_reason' => $reason,
+            'reviewed_by'      => auth()->id() ?? 1,
+            'reviewed_at'      => now(),
+        ]);
+
+        if ($application->user) {
+            $application->user->update([
+                'status' => 'suspended',
+            ]);
+        }
+
+        return back()->with('info', "Candidature de {$application->name} rejetée.");
     }
 
     /**
@@ -461,6 +533,11 @@ class OpsController extends Controller
             'latitude'             => 'nullable|numeric',
             'longitude'            => 'nullable|numeric',
             'is_open'              => 'nullable|boolean',
+            // Compte gérant partenaire
+            'manager_name'         => 'nullable|string|max:100',
+            'manager_email'        => 'nullable|email|max:100',
+            'manager_password'     => 'nullable|string|min:6',
+            'manager_phone'        => 'nullable|string|max:20',
         ]);
 
         $commBps = isset($validated['commission_percent'])
@@ -474,7 +551,34 @@ class OpsController extends Controller
             $slug = $baseSlug . '-' . $i++;
         }
 
+        // Créer ou rattacher le compte utilisateur gérant si un email est fourni
+        $partnerUserId = null;
+        if (!empty($validated['manager_email'])) {
+            $user = User::where('email', $validated['manager_email'])->first();
+            if ($user) {
+                $user->update([
+                    'role'   => 'partner_owner',
+                    'status' => 'active',
+                ]);
+                if (!empty($validated['manager_password'])) {
+                    $user->update(['password' => Hash::make($validated['manager_password'])]);
+                }
+                $partnerUserId = $user->id;
+            } else {
+                $createdPartner = User::create([
+                    'name'     => $validated['manager_name'] ?: $validated['name'],
+                    'email'    => $validated['manager_email'],
+                    'phone'    => $validated['manager_phone'] ?? $validated['phone'] ?? null,
+                    'password' => Hash::make($validated['manager_password'] ?? 'fromdarna123'),
+                    'role'     => 'partner_owner',
+                    'status'   => 'active',
+                ]);
+                $partnerUserId = $createdPartner->id;
+            }
+        }
+
         $store = Store::create([
+            'user_id'            => $partnerUserId,
             'name'               => $validated['name'],
             'slug'               => $slug,
             'zone_id'            => $validated['zone_id'],

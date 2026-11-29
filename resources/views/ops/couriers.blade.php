@@ -1,9 +1,9 @@
 @extends('layouts.portal')
 @section('role', 'ops')
-@section('title', 'Flotte des livreurs & Cash')
+@section('title', 'Flotte des livreurs & Candidatures')
 
 @section('content')
-<x-title title="Flotte des livreurs" sub="Supervision des positions, de la charge et du cash détenu">
+<x-title title="Flotte des livreurs & Recrutement" sub="Validation des candidatures de livreurs, positions GPS et gestion du cash">
     <x-slot name="actions">
         <x-btn :href="route('ops.dispatch')">🗺️ Dispatch temps réel</x-btn>
     </x-slot>
@@ -15,11 +15,92 @@
     </div>
 @endif
 
-{{-- Section Remises de cash au QG en attente de validation --}}
+@if(session('info'))
+    <div class="al mb">
+        <span>ℹ️ {{ session('info') }}</span>
+    </div>
+@endif
+
+{{-- Section 1 : Candidatures de livreurs en attente de validation par l'Admin --}}
+<x-card style="border-left: 4px solid var(--accent, #98551C); background: #FFFDF9;">
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div>
+            <h2 style="margin:0;color:var(--accent);">
+                📋 Demandes de livreurs en attente de validation ({{ $pendingApplications->count() }})
+            </h2>
+            <p class="mut" style="margin:4px 0 0 0;font-size:0.85rem;">
+                Les candidats ont postulé via le formulaire public. L'administrateur confirme leur dossier (CIN, zone, véhicule) pour leur donner accès à l'application livreur.
+            </p>
+        </div>
+    </div>
+
+    @if($pendingApplications->isNotEmpty())
+        <x-table :headers="['Candidat & Contact', 'N° CIN', 'Zone souhaitée', 'Moyen de transport', 'Disponibilités / Notes', 'Date de dépôt', 'Décision Admin']">
+            @foreach($pendingApplications as $app)
+                <tr>
+                    <td>
+                        <b>{{ $app->name }}</b>
+                        <div class="mut" style="font-size:0.8rem;">📞 {{ $app->phone }}</div>
+                        <div class="mut" style="font-size:0.8rem;">✉️ {{ $app->email }}</div>
+                    </td>
+                    <td>
+                        <span class="bd x" style="font-size:0.85rem;font-weight:700;">{{ $app->cin_number ?? 'Non renseigné' }}</span>
+                    </td>
+                    <td>
+                        <b>{{ $app->zone?->name ?? 'Toutes zones' }}</b>
+                    </td>
+                    <td>
+                        <span style="font-size:0.9rem;">{{ $app->vehicleLabel() }}</span>
+                    </td>
+                    <td class="mut" style="font-size:0.85rem;max-width:240px;">
+                        {{ $app->notes ?: 'Aucune remarque particulière' }}
+                    </td>
+                    <td class="mut" style="font-size:0.8rem;">
+                        {{ $app->created_at->format('d/m/Y H:i') }}
+                    </td>
+                    <td>
+                        <div style="display:flex;gap:8px;align-items:center;">
+                            {{-- Bouton Valider --}}
+                            <form method="POST" action="{{ route('ops.couriers.applications.approve', $app->id) }}">
+                                @csrf
+                                <button 
+                                    class="btn olive sm" 
+                                    type="submit" 
+                                    onclick="return confirm('Confirmez-vous la validation de la candidature de {{ $app->name }} ? Son compte livreur sera activé immédiatement.');"
+                                >
+                                    ✓ Valider & Activer
+                                </button>
+                            </form>
+
+                            {{-- Bouton Rejeter --}}
+                            <form method="POST" action="{{ route('ops.couriers.applications.reject', $app->id) }}">
+                                @csrf
+                                <button 
+                                    class="btn ghost sm" 
+                                    style="color:#C41317;border-color:#F5C6CB;" 
+                                    type="submit" 
+                                    onclick="return confirm('Refuser la candidature de {{ $app->name }} ?');"
+                                >
+                                    ✕ Rejeter
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            @endforeach
+        </x-table>
+    @else
+        <div style="padding:16px;background:#F9F9F9;border-radius:8px;text-align:center;" class="mut">
+            <span style="font-size:1.2rem;">✨</span> Aucune candidature en attente. Dès qu'un candidat postule via <a href="{{ route('courier.apply') }}" target="_blank">Devenir Livreur</a>, sa demande s'affichera ici pour confirmation.
+        </div>
+    @endif
+</x-card>
+
+{{-- Section 2 : Remises de cash au QG en attente de validation --}}
 @if($pendingDrops->isNotEmpty())
-    <x-card style="border-left: 4px solid var(--accent, #98551C); background: #FFFDF9;">
+    <x-card style="border-left: 4px solid var(--olive, #4F6F52); background: #FAFBF9;">
         <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <h2 style="margin:0;color:var(--accent);">💰 Remises d’espèces au QG à valider ({{ $pendingDrops->count() }})</h2>
+            <h2 style="margin:0;color:var(--olive);">💰 Remises d’espèces au QG à valider ({{ $pendingDrops->count() }})</h2>
         </div>
         <p class="mut">Les livreurs suivants ont déposé leurs espèces au QG. Confirmez le comptage physique pour réinitialiser leur plafond.</p>
 
@@ -50,68 +131,108 @@
     </x-card>
 @endif
 
-{{-- Liste des livreurs --}}
+{{-- Section 3 : Liste des livreurs actifs sur le réseau --}}
 <x-card>
     <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h2 style="margin:0;">Livreurs actifs sur le réseau</h2>
+        <h2 style="margin:0;">Livreurs actifs sur le réseau ({{ $couriers->count() }})</h2>
     </div>
 
-    <x-table :headers="['Livreur & Contact', 'Position / GPS', 'Courses aujourd’hui', 'Cash détenu / Plafond', 'Statut plafond', 'Actions']">
-        @foreach ($couriers as $courier)
-            @php
-                $heldCash = $courier->getHeldCashMillimes();
-                $isExceeded = $courier->isCashLimitExceeded();
-                $loc = $courier->courierLocation;
-                $todayCourses = $courier->assignedOrders()->where('status', 'DELIVERED')->whereDate('delivered_at', today())->count();
-                $activeCourses = $courier->assignedOrders()->whereIn('status', ['ACCEPTED', 'READY', 'PICKED_UP'])->count();
-            @endphp
-            <tr>
-                <td>
-                    <b>{{ $courier->name }}</b>
-                    <div class="mut" style="font-size:0.8rem;">📞 {{ $courier->phone }}</div>
-                </td>
-                <td>
-                    @if($loc && $loc->is_online)
-                        <div style="color:var(--olive);font-weight:600;font-size:0.85rem;">
-                            🟢 En ligne ({{ $loc->battery ?? 80 }}% 🔋)
-                        </div>
-                        <div class="mut" style="font-size:0.75rem;">
-                            Dernier ping: {{ $loc->last_ping_at?->diffForHumans() ?? 'Récemment' }}
-                        </div>
-                    @else
-                        <div class="mut" style="font-size:0.85rem;">⚪ Hors ligne</div>
-                    @endif
-                </td>
-                <td>
-                    <b>{{ $todayCourses }} livrée(s)</b>
-                    @if($activeCourses > 0)
-                        <div style="color:var(--accent);font-size:0.8rem;font-weight:700;">
-                            ⚡ {{ $activeCourses }} en cours
-                        </div>
-                    @endif
-                </td>
-                <td>
-                    <strong style="color:{{ $isExceeded ? '#C41317' : 'inherit' }};font-size:1rem;">
-                        {{ \App\Support\Money::tnd($heldCash) }}
-                    </strong>
-                    <span class="mut" style="font-size:0.85rem;"> / {{ \App\Support\Money::tnd(150000) }}</span>
-                </td>
-                <td>
-                    @if($isExceeded)
-                        <x-badge type="r">Plafond dépassé (Bloqué)</x-badge>
-                    @else
-                        <x-badge type="g">Autorisé (&lt; 150 TND)</x-badge>
-                    @endif
-                </td>
-                <td>
-                    <x-btn variant="ghost" size="sm" :href="route('ops.dispatch')">Suivre sur carte</x-btn>
-                </td>
-            </tr>
-        @endforeach
-    </x-table>
+    @if($couriers->isNotEmpty())
+        <x-table :headers="['Livreur & Contact', 'Position / GPS', 'Courses aujourd’hui', 'Cash détenu / Plafond', 'Statut plafond', 'Actions']">
+            @foreach ($couriers as $courier)
+                @php
+                    $heldCash = $courier->getHeldCashMillimes();
+                    $isExceeded = $courier->isCashLimitExceeded();
+                    $loc = $courier->courierLocation;
+                    $todayCourses = $courier->assignedOrders()->where('status', 'DELIVERED')->whereDate('delivered_at', today())->count();
+                    $activeCourses = $courier->assignedOrders()->whereIn('status', ['ACCEPTED', 'READY', 'PICKED_UP'])->count();
+                @endphp
+                <tr>
+                    <td>
+                        <b>{{ $courier->name }}</b>
+                        <div class="mut" style="font-size:0.8rem;">📞 {{ $courier->phone }}</div>
+                        <div class="mut" style="font-size:0.8rem;">✉️ {{ $courier->email }}</div>
+                    </td>
+                    <td>
+                        @if($loc && $loc->is_online)
+                            <div style="color:var(--olive);font-weight:600;font-size:0.85rem;">
+                                🟢 En ligne ({{ $loc->battery ?? 80 }}% 🔋)
+                            </div>
+                            <div class="mut" style="font-size:0.75rem;">
+                                Dernier ping: {{ $loc->last_ping_at?->diffForHumans() ?? 'Récemment' }}
+                            </div>
+                        @else
+                            <div class="mut" style="font-size:0.85rem;">⚪ Hors ligne</div>
+                        @endif
+                    </td>
+                    <td>
+                        <b>{{ $todayCourses }} livrée(s)</b>
+                        @if($activeCourses > 0)
+                            <div style="color:var(--accent);font-size:0.8rem;font-weight:700;">
+                                ⚡ {{ $activeCourses }} en cours
+                            </div>
+                        @endif
+                    </td>
+                    <td>
+                        <strong style="color:{{ $isExceeded ? '#C41317' : 'inherit' }};font-size:1rem;">
+                            {{ \App\Support\Money::tnd($heldCash) }}
+                        </strong>
+                        <span class="mut" style="font-size:0.85rem;"> / {{ \App\Support\Money::tnd(150000) }}</span>
+                    </td>
+                    <td>
+                        @if($isExceeded)
+                            <x-badge type="r">Plafond dépassé (Bloqué)</x-badge>
+                        @else
+                            <x-badge type="g">Autorisé (&lt; 150 TND)</x-badge>
+                        @endif
+                    </td>
+                    <td>
+                        <x-btn variant="ghost" size="sm" :href="route('ops.dispatch')">Suivre sur carte</x-btn>
+                    </td>
+                </tr>
+            @endforeach
+        </x-table>
+    @else
+        <div style="padding:28px 16px;background:#F9F9F9;border-radius:8px;text-align:center;">
+            <p style="margin:0 0 6px 0;font-weight:700;font-size:1rem;color:var(--tx);">🛵 Aucun livreur actif pour le moment</p>
+            <p class="mut" style="margin:0;font-size:0.85rem;">
+                Les livreurs confirmés par l'administration ou promus avec le rôle coursier apparaîtront ici.
+            </p>
+        </div>
+    @endif
 </x-card>
 
-{{-- Historique récent des remises de cash validées --}}
+{{-- Section 4 : Historique des candidatures traitées récemment --}}
+@if($reviewedApplications->isNotEmpty())
+    <x-card>
+        <h2>Dernières candidatures traitées</h2>
+        <x-table :headers="['Candidat', 'Zone', 'Décision', 'Date traitement', 'Validé / Rejeté par']">
+            @foreach($reviewedApplications as $revApp)
+                <tr>
+                    <td>
+                        <b>{{ $revApp->name }}</b>
+                        <div class="mut" style="font-size:0.8rem;">📞 {{ $revApp->phone }}</div>
+                    </td>
+                    <td>{{ $revApp->zone?->name ?? 'Générale' }}</td>
+                    <td>
+                        @if($revApp->isApproved())
+                            <x-badge type="g">✓ Validé & Actif</x-badge>
+                        @else
+                            <x-badge type="r">✕ Rejeté</x-badge>
+                            @if($revApp->rejection_reason)
+                                <div class="mut" style="font-size:0.75rem;">{{ $revApp->rejection_reason }}</div>
+                            @endif
+                        @endif
+                    </td>
+                    <td class="mut">{{ $revApp->reviewed_at?->format('d/m/Y H:i') ?? '-' }}</td>
+                    <td>{{ $revApp->reviewer?->name ?? 'Admin QG' }}</td>
+                </tr>
+            @endforeach
+        </x-table>
+    </x-card>
+@endif
+
+{{-- Section 5 : Historique récent des remises de cash validées --}}
 @if($validatedDrops->isNotEmpty())
     <x-card>
         <h2>Dernières remises validées au QG</h2>

@@ -62,6 +62,11 @@ class User extends Authenticatable
         return $this->hasOne(CourierLocation::class);
     }
 
+    public function courierApplication(): HasOne
+    {
+        return $this->hasOne(CourierApplication::class);
+    }
+
     public function store(): HasOne
     {
         return $this->hasOne(Store::class);

@@ -112,9 +112,10 @@
     <div class="wrap" id="rejoindre">
         <div class="cta">
             <h2>Votre ville est dans la liste ? Dites-le-nous.</h2>
-            <p>Écrivez-nous sur WhatsApp pour commander ou pour être prévenu(e) de l’ouverture chez vous. Vous êtes restaurateur ou livreur ? Dites-le aussi.</p>
-            <div class="acts" style="justify-content:center">
+            <p>Écrivez-nous sur WhatsApp pour commander ou pour être prévenu(e) de l’ouverture chez vous. Vous êtes restaurateur ou souhaitez devenir coursier ? Rejoignez le réseau FromDarna.</p>
+            <div class="acts" style="justify-content:center;gap:12px;flex-wrap:wrap">
                 <a class="btn" href="https://wa.me/{{ config('cooked.whatsapp') }}">Écrire sur WhatsApp</a>
+                <a class="btn ghost" href="{{ route('courier.apply') }}">🛵 Devenir Livreur</a>
                 <a class="btn ghost" href="{{ route('feed') }}">Découvrir les restaurants ➔</a>
             </div>
         </div>
