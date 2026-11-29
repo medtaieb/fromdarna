@@ -34,6 +34,7 @@
                     <th style="padding:10px 6px">Commande</th>
                     <th style="padding:10px 6px">Client</th>
                     <th style="padding:10px 6px">Articles</th>
+                    <th style="padding:10px 6px">Livreur</th>
                     <th style="padding:10px 6px">Total plats</th>
                     <th style="padding:10px 6px">Statut</th>
                     <th style="padding:10px 6px;text-align:right">Action</th>
@@ -57,6 +58,16 @@
                             <div class="mut" style="font-size:11.5px">
                                 {{ Str::limit($o->items->pluck('product_name')->implode(', '), 30) }}
                             </div>
+                        </td>
+                        <td style="padding:12px 6px">
+                            @if($o->courier)
+                                <b>🛵 {{ $o->courier->name }}</b>
+                                @if($o->courier->phone)
+                                    <div class="mut" style="font-size:11.5px"><a href="tel:{{ $o->courier->phone }}">📞 {{ $o->courier->phone }}</a></div>
+                                @endif
+                            @else
+                                <span class="mut" style="font-size:12px">En attente affectation</span>
+                            @endif
                         </td>
                         <td style="padding:12px 6px">
                             <strong>{{ \App\Support\Money::tnd($o->subtotal_millimes) }}</strong>

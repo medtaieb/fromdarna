@@ -63,8 +63,14 @@ Route::prefix('partenaire')->middleware(['auth', 'role:partner,ops,admin'])->gro
     Route::get('/releves', [PartnerController::class, 'statements'])->name('partner.statements');
     Route::get('/api/live-orders', [PartnerController::class, 'liveOrders'])->name('partner.api.live');
     Route::get('/menu', [PartnerController::class, 'products'])->name('partner.products');
+    Route::post('/categories', [PartnerController::class, 'categoryStore'])->name('partner.categories.store');
+    Route::delete('/categories/{category}', [PartnerController::class, 'categoryDestroy'])->name('partner.categories.destroy');
+    Route::post('/produits', [PartnerController::class, 'productStore'])->name('partner.products.store');
+    Route::post('/produits/{product}', [PartnerController::class, 'productUpdate'])->name('partner.products.update');
+    Route::delete('/produits/{product}', [PartnerController::class, 'productDestroy'])->name('partner.products.destroy');
     Route::post('/produits/{product}/toggle', [PartnerController::class, 'toggleProduct'])->name('partner.products.toggle');
     Route::post('/magasin/{store}/toggle', [PartnerController::class, 'toggleStoreStatus'])->name('partner.store.toggle');
+    Route::get('/livreurs', [PartnerController::class, 'couriers'])->name('partner.couriers');
 });
 
 // ── Espace Livreur (middleware: auth, role:courier) ──────────────

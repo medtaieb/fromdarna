@@ -153,6 +153,20 @@
             @endif
         </x-card>
 
+        {{-- ── Informations Livreur Assigné ── --}}
+        @if($order->courier)
+            <x-card style="border-left: 4px solid var(--accent, #98551C);">
+                <h2 style="color:var(--accent);margin-top:0;">🛵 Livreur assigné à la course</h2>
+                <div style="font-size:13.5px;display:flex;flex-direction:column;gap:6px">
+                    <div><strong>Nom :</strong> {{ $order->courier->name }}</div>
+                    @if($order->courier->phone)
+                        <div><strong>Téléphone direct :</strong> <a href="tel:{{ $order->courier->phone }}" class="btn sm olive" style="display:inline-block;padding:3px 10px;margin-top:2px;">📞 Appeler {{ $order->courier->phone }}</a></div>
+                    @endif
+                    <div><strong>Statut coursier :</strong> <x-badge :type="$order->statusBadgeType()">{{ $order->statusLabel() }}</x-badge></div>
+                </div>
+            </x-card>
+        @endif
+
         {{-- ── Informations Client ── --}}
         <x-card>
             <h2>Informations de livraison</h2>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Store;
@@ -356,5 +357,164 @@ class PartnerController extends Controller
         }
 
         return back()->with('info', "Statut du restaurant mis à jour : " . ($store->is_open ? 'Ouvert' : 'Fermé'));
+    }
+
+    /**
+     * Ajouter une catégorie de menu (par le restaurateur)
+     */
+    public function categoryStore(Request $request)
+    {
+        $store = $this->getActiveStore();
+        if (!$store) {
+            return redirect()->route('partner.dashboard')->with('error', 'Aucun restaurant actif.');
+        }
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:80',
+        ]);
+
+        $order = Category::where('store_id', $store->id)->count() + 1;
+
+        Category::create([
+            'store_id'   => $store->id,
+            'name'       => $validated['name'],
+            'sort_order' => $order,
+        ]);
+
+        return back()->with('success', "Catégorie « {$validated['name']} » ajoutée à votre menu !");
+    }
+
+    /**
+     * Supprimer une catégorie de menu
+     */
+    public function categoryDestroy(Category $category)
+    {
+        $store = $this->getActiveStore();
+        if (!$store || $category->store_id !== $store->id) {
+            abort(403, 'Action non autorisée.');
+        }
+
+        $name = $category->name;
+        $category->delete();
+
+        return back()->with('success', "Catégorie « {$name} » et ses plats ont été supprimés.");
+    }
+
+    /**
+     * Ajouter un plat / produit au menu (par le restaurateur)
+     */
+    public function productStore(Request $request)
+    {
+        $store = $this->getActiveStore();
+        if (!$store) {
+            return redirect()->route('partner.dashboard')->with('error', 'Aucun restaurant actif.');
+        }
+
+        $validated = $request->validate([
+            'category_id'  => 'required|exists:categories,id',
+            'name'         => 'required|string|max:100',
+            'description'  => 'nullable|string|max:255',
+            'price_tnd'    => 'required|numeric|min:0.1',
+            'is_available' => 'nullable|boolean',
+        ]);
+
+        // Vérifier que la catégorie appartient bien à ce restaurant
+        $category = Category::where('store_id', $store->id)->findOrFail($validated['category_id']);
+
+        $priceMillimes = (int) round(((float)$validated['price_tnd']) * 1000);
+        $sort = Product::where('category_id', $category->id)->count() + 1;
+
+        Product::create([
+            'category_id'    => $category->id,
+            'name'           => $validated['name'],
+            'description'    => $validated['description'] ?? null,
+            'price_millimes' => $priceMillimes,
+            'is_available'   => $request->boolean('is_available', true),
+            'sort_order'     => $sort,
+        ]);
+
+        return back()->with('success', "Plat « {$validated['name']} » ajouté avec succès (" . number_format($validated['price_tnd'], 3, ',', ' ') . " TND) !");
+    }
+
+    /**
+     * Modifier un plat / produit du menu (par le restaurateur)
+     */
+    public function productUpdate(Request $request, Product $product)
+    {
+        $store = $this->getActiveStore();
+        if (!$store || $product->category->store_id !== $store->id) {
+            abort(403, 'Action non autorisée.');
+        }
+
+        $validated = $request->validate([
+            'category_id'  => 'required|exists:categories,id',
+            'name'         => 'required|string|max:100',
+            'description'  => 'nullable|string|max:255',
+            'price_tnd'    => 'required|numeric|min:0.1',
+            'is_available' => 'nullable|boolean',
+        ]);
+
+        $priceMillimes = (int) round(((float)$validated['price_tnd']) * 1000);
+
+        $product->update([
+            'category_id'    => $validated['category_id'],
+            'name'           => $validated['name'],
+            'description'    => $validated['description'] ?? null,
+            'price_millimes' => $priceMillimes,
+            'is_available'   => $request->boolean('is_available', true),
+        ]);
+
+        return back()->with('success', "Plat « {$product->name} » mis à jour avec succès.");
+    }
+
+    /**
+     * Supprimer un plat du menu
+     */
+    public function productDestroy(Product $product)
+    {
+        $store = $this->getActiveStore();
+        if (!$store || $product->category->store_id !== $store->id) {
+            abort(403, 'Action non autorisée.');
+        }
+
+        $name = $product->name;
+        $product->delete();
+
+        return back()->with('success', "Plat « {$name} » supprimé du menu.");
+    }
+
+    /**
+     * Livreurs partenaires : suivi des coursiers affectés aux commandes du restaurant
+     */
+    public function couriers()
+    {
+        $store = $this->getActiveStore();
+        if (!$store) {
+            return redirect()->route('partner.dashboard')->with('info', 'Aucun restaurant actif.');
+        }
+
+        // 1. Commandes actives avec coursier assigné
+        $activeOrders = Order::with(['courier.courierLocation', 'user'])
+            ->where('store_id', $store->id)
+            ->whereIn('status', ['ACCEPTED', 'READY', 'PICKED_UP'])
+            ->latest()
+            ->get();
+
+        // 2. Dernières livraisons effectuées aujourd'hui
+        $todayDelivered = Order::with(['courier', 'user'])
+            ->where('store_id', $store->id)
+            ->where('status', 'DELIVERED')
+            ->whereDate('delivered_at', today())
+            ->latest()
+            ->take(15)
+            ->get();
+
+        // 3. Livreurs actifs dans la zone du restaurant
+        $zoneCouriers = User::where('role', 'courier')
+            ->where('status', 'active')
+            ->with('courierLocation')
+            ->get();
+
+        return view('partner.couriers', compact('store', 'activeOrders', 'todayDelivered', 'zoneCouriers'));
     }
 }

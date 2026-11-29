@@ -2,7 +2,12 @@
     // role => [titre, [groupe => [[route, libellé, paramètres?]]]]
     $navs = [
         'partner' => ['Espace Partenaire', [
-            'Service' => [['partner.dashboard', 'Tableau de bord'], ['partner.orders', 'Commandes'], ['partner.products', 'Menu et ruptures']],
+            'Service' => [
+                ['partner.dashboard', 'Tableau de bord'],
+                ['partner.orders', 'Commandes'],
+                ['partner.products', 'Gestion du Menu'],
+                ['partner.couriers', 'Livreurs & Courses'],
+            ],
             'Finance' => [['partner.statements', 'Relevés et versements']],
         ]],
         'courier' => ['Espace Livreur', [
