@@ -52,6 +52,10 @@ class CustomerController extends Controller
         $store = \App\Models\Store::with('categories.products.options')->find($id) 
             ?? \App\Models\Store::with('categories.products.options')->first();
 
+        if (!$store) {
+            return redirect()->route('feed')->with('info', 'Aucun établissement disponible pour le moment.');
+        }
+
         return view('customer.store', compact('store'));
     }
     public function cart() { return view('customer.cart'); }

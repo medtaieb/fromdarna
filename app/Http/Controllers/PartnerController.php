@@ -12,19 +12,13 @@ use Illuminate\Support\Facades\Auth;
 class PartnerController extends Controller
 {
     /**
-     * Récupère le restaurant actif du partenaire connecté (ou le premier par défaut pour démo)
+     * Récupère le restaurant actif du partenaire connecté (ou le premier par défaut)
      */
-    protected function getActiveStore(): Store
+    protected function getActiveStore(): ?Store
     {
         $user = Auth::user();
         if ($user && $user->store) {
             return $user->store;
-        }
-
-        // Si l'utilisateur est le compte démo Dar Zitouna (+21621000001)
-        if ($user && $user->phone === '+21621000001') {
-            $store = Store::where('name', 'like', '%Dar Zitouna%')->first();
-            if ($store) return $store;
         }
 
         return Store::with(['zone', 'categories.products'])->first();
@@ -36,6 +30,21 @@ class PartnerController extends Controller
     public function dashboard()
     {
         $store = $this->getActiveStore();
+
+        if (!$store) {
+            return view('partner.dashboard', [
+                'store'            => null,
+                'newOrders'        => collect(),
+                'preparingOrders'  => collect(),
+                'readyOrders'      => collect(),
+                'inTransitOrders'  => collect(),
+                'deliveredToday'   => collect(),
+                'todayOrdersCount' => 0,
+                'todayRevenue'     => 0,
+                'todayCommission'  => 0,
+                'todayNet'         => 0,
+            ]);
+        }
 
         // 1. Nouvelles commandes urgentes à accepter (statut PLACED)
         $newOrders = Order::with(['items.product', 'user'])
@@ -103,6 +112,10 @@ class PartnerController extends Controller
     public function orders(Request $request)
     {
         $store = $this->getActiveStore();
+        if (!$store) {
+            return redirect()->route('partner.dashboard')->with('info', 'Aucun restaurant actif associé.');
+        }
+
         $filter = $request->query('status', 'all');
 
         $query = Order::with(['items.product', 'user', 'courier'])
@@ -131,6 +144,9 @@ class PartnerController extends Controller
     public function orderShow($id)
     {
         $store = $this->getActiveStore();
+        if (!$store) {
+            return redirect()->route('partner.dashboard')->with('info', 'Aucun restaurant actif associé.');
+        }
 
         $order = Order::with(['items.product', 'user', 'courier'])
             ->where('store_id', $store->id)
@@ -195,6 +211,9 @@ class PartnerController extends Controller
     public function statements()
     {
         $store = $this->getActiveStore();
+        if (!$store) {
+            return redirect()->route('partner.dashboard')->with('info', 'Aucun restaurant actif associé.');
+        }
 
         // Récupérer les commandes livrées
         $deliveredOrders = Order::where('store_id', $store->id)
@@ -237,6 +256,14 @@ class PartnerController extends Controller
     public function liveOrders()
     {
         $store = $this->getActiveStore();
+        if (!$store) {
+            return response()->json([
+                'new_count'    => 0,
+                'active_count' => 0,
+                'new_orders'   => [],
+                'is_open'      => false,
+            ]);
+        }
 
         $newOrders = Order::where('store_id', $store->id)
             ->where('status', 'PLACED')
@@ -268,6 +295,10 @@ class PartnerController extends Controller
     public function products()
     {
         $store = $this->getActiveStore();
+        if (!$store) {
+            return redirect()->route('partner.dashboard')->with('info', 'Aucun restaurant actif associé.');
+        }
+
         $store->load('categories.products.options');
         return view('partner.products', compact('store'));
     }

@@ -1,6 +1,6 @@
 @extends('layouts.portal')
 @section('role', 'partner')
-@section('title', 'Console Cuisine · ' . $store->name)
+@section('title', 'Console Cuisine · ' . ($store->name ?? 'Partenaire'))
 
 @push('styles')
 <style>
@@ -65,6 +65,24 @@
 @endpush
 
 @section('content')
+@if(!$store)
+    <div class="al mb" style="background:#FFF9E6;border-left:4px solid var(--accent);padding:14px 18px;border-radius:10px;">
+        <span>ℹ️ <strong>Aucun restaurant actif n'est encore configuré dans la base de données.</strong> Vous pouvez créer votre premier établissement depuis la console Ops.</span>
+    </div>
+
+    <x-card style="text-align:center;padding:48px 20px;">
+        <div style="font-size:3.5rem;margin-bottom:12px;">🏪</div>
+        <h2 style="margin:0 0 10px 0;">Aucun restaurant associé à ce compte</h2>
+        <p class="mut" style="max-width:520px;margin:0 auto 24px;line-height:1.6;font-size:0.95rem;">
+            Il n'y a actuellement aucun restaurant enregistré sur la plateforme. 
+            Dès qu'un restaurant est créé et associé, les commandes en direct, la cuisine et les statistiques s'afficheront ici.
+        </p>
+        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+            <a href="{{ route('ops.stores.create') }}" class="btn glow">➕ Créer un restaurant partenaire</a>
+            <a href="{{ route('ops.stores') }}" class="btn ghost">Gestion des restaurants</a>
+        </div>
+    </x-card>
+@else
 {{-- ── En-tête de la Console Cuisine ── --}}
 <div class="kitchen-header">
     <div>
@@ -395,4 +413,5 @@ document.addEventListener('DOMContentLoaded', function () {
     setInterval(checkLiveOrders, 4000);
 });
 </script>
+@endif
 @endsection
