@@ -20,6 +20,7 @@ Route::post('/connexion/code', [AuthController::class, 'checkOtp'])->name('otp.c
 
 Route::get('/equipe/connexion', [AuthController::class, 'showStaffLoginForm'])->name('staff.login');
 Route::post('/equipe/connexion', [AuthController::class, 'staffAttempt'])->name('staff.attempt');
+Route::post('/equipe/initialiser-admin', [AuthController::class, 'setupFirstAdmin'])->name('staff.setup.admin');
 Route::get('/equipe/verification', [AuthController::class, 'showMfaForm'])->name('staff.mfa');
 Route::post('/equipe/verification', [AuthController::class, 'checkMfa'])->name('staff.mfa.check');
 
@@ -123,6 +124,7 @@ Route::prefix('ops')->middleware(['auth', 'role:ops,admin,finance'])->group(func
     Route::get('/versements', [OpsController::class, 'payouts'])->name('ops.payouts');
     Route::get('/utilisateurs', [OpsController::class, 'users'])->name('ops.users');
     Route::post('/utilisateurs/{user}/role', [OpsController::class, 'updateUserRole'])->name('ops.users.role');
+    Route::delete('/utilisateurs/{user}', [OpsController::class, 'userDestroy'])->name('ops.users.destroy');
     Route::get('/audit', [OpsController::class, 'audit'])->name('ops.audit');
 });
 

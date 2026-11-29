@@ -170,7 +170,49 @@ class AuthController extends Controller
         if (Auth::check()) {
             return $this->redirectUserByRole(Auth::user());
         }
-        return view('auth.staff-login');
+
+        $noAdminExists = User::whereIn('role', ['admin', 'ops'])->count() === 0;
+
+        return view('auth.staff-login', compact('noAdminExists'));
+    }
+
+    /**
+     * Initialisation du tout premier compte Administrateur (si aucun n'existe)
+     */
+    public function setupFirstAdmin(Request $request)
+    {
+        if (User::whereIn('role', ['admin', 'ops'])->exists()) {
+            return redirect()->route('staff.login')->with('error', 'Un compte administrateur est déjà configuré.');
+        }
+
+        $validated = $request->validate([
+            'name'                  => 'required|string|max:100',
+            'email'                 => 'required|email|max:100|unique:users,email',
+            'phone'                 => 'required|string|max:20|unique:users,phone',
+            'password'              => 'required|string|min:6|confirmed',
+        ], [
+            'name.required'         => 'Veuillez renseigner votre nom complet.',
+            'email.required'        => 'L\'adresse email est obligatoire.',
+            'email.unique'          => 'Cet email est déjà utilisé.',
+            'phone.required'        => 'Le numéro de téléphone est obligatoire.',
+            'phone.unique'          => 'Ce numéro de téléphone est déjà utilisé.',
+            'password.required'     => 'Le mot de passe est obligatoire.',
+            'password.min'          => 'Le mot de passe doit comporter au moins 6 caractères.',
+            'password.confirmed'    => 'La confirmation du mot de passe ne correspond pas.',
+        ]);
+
+        $admin = User::create([
+            'name'     => $validated['name'],
+            'email'    => $validated['email'],
+            'phone'    => $validated['phone'],
+            'password' => Hash::make($validated['password']),
+            'role'     => 'admin',
+            'status'   => 'active',
+        ]);
+
+        Auth::login($admin, true);
+
+        return redirect()->route('ops.dashboard')->with('success', "Bienvenue {$admin->name} ! Votre compte Administrateur a été configuré avec succès.");
     }
 
     /**

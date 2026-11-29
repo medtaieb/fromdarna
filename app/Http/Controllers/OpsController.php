@@ -906,6 +906,21 @@ class OpsController extends Controller
     }
 
     /**
+     * Supprimer un compte utilisateur de la plateforme
+     */
+    public function userDestroy(User $user)
+    {
+        if (auth()->id() === $user->id) {
+            return back()->with('error', "Vous ne pouvez pas supprimer votre propre compte administrateur actuellement connecté.");
+        }
+
+        $name = $user->name;
+        $user->delete();
+
+        return back()->with('success', "Le compte de « {$name} » a été supprimé définitivement.");
+    }
+
+    /**
      * Mettre à jour les tarifs et paramètres d'une zone
      */
     public function zoneUpdate(Request $request, Zone $zone)
