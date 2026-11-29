@@ -190,6 +190,17 @@ class AuthController extends Controller
             $request->session()->regenerate();
             $user = Auth::user();
 
+            // Accès strictement réservé à l'équipe (Admin, Partenaire, Livreur) : les clients sont bloqués
+            if ($user->isCustomer()) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()->withErrors([
+                    'email' => 'Accès restreint : Cet espace est strictement réservé au personnel (Administrateurs, Restaurateurs et Livreurs). Les clients se connectent via leur numéro de téléphone.',
+                ])->onlyInput('email');
+            }
+
             // Si c'est l'équipe Ops, on demande le code de sécurité MFA
             if ($user->isOps()) {
                 session(['mfa_pending' => true]);

@@ -130,7 +130,23 @@ class User extends Authenticatable
 
     public function hasRole(...$roles): bool
     {
-        return in_array($this->role, $roles, true);
+        if (in_array($this->role, $roles, true)) {
+            return true;
+        }
+
+        foreach ($roles as $r) {
+            if ($r === 'partner' && $this->isPartner()) {
+                return true;
+            }
+            if ($r === 'courier' && $this->isCourier()) {
+                return true;
+            }
+            if (($r === 'ops' || $r === 'admin') && $this->isOps()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function isCustomer(): bool
@@ -140,7 +156,7 @@ class User extends Authenticatable
 
     public function isPartner(): bool
     {
-        return in_array($this->role, ['partner_owner', 'partner_staff'], true);
+        return in_array($this->role, ['partner', 'partner_owner', 'partner_staff'], true);
     }
 
     public function isCourier(): bool

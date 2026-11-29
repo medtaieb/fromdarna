@@ -11,7 +11,11 @@
             <li><a href="#villes">Nos villes</a></li>
             <li><a href="#comment">Comment ça marche</a></li>
             <li><a href="#pourquoi">Nos engagements</a></li>
-            <li><a href="{{ route('staff.login') }}" style="color:var(--rust);font-weight:700">Espace équipe</a></li>
+            @auth
+                @if(!Auth::user()->isCustomer())
+                    <li><a href="{{ route('staff.login') }}" style="color:var(--rust);font-weight:700">Espace équipe</a></li>
+                @endif
+            @endauth
         </ul>
         <div style="display:flex;align-items:center;gap:10px">
             @auth
@@ -111,7 +115,7 @@
             <p>Écrivez-nous sur WhatsApp pour commander ou pour être prévenu(e) de l’ouverture chez vous. Vous êtes restaurateur ou livreur ? Dites-le aussi.</p>
             <div class="acts" style="justify-content:center">
                 <a class="btn" href="https://wa.me/{{ config('cooked.whatsapp') }}">Écrire sur WhatsApp</a>
-                <a class="btn ghost" href="{{ route('staff.login') }}">Espace Partenaires & Livreurs</a>
+                <a class="btn ghost" href="{{ route('feed') }}">Découvrir les restaurants ➔</a>
             </div>
         </div>
     </div>
