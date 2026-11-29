@@ -21,6 +21,65 @@
     </div>
 @endif
 
+@if ($errors->any())
+    <div class="al r mb">
+        <ul style="margin:0;padding-left:16px;">
+            @foreach ($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
+@endif
+
+{{-- Section 0 : Formulaire d'ajout direct d'un livreur par l'Admin --}}
+<details class="mb" style="background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:16px;">
+    <summary style="font-weight:700;font-size:1.05rem;color:var(--olive);cursor:pointer;display:flex;align-items:center;justify-content:space-between;">
+        <span>➕ Ajouter directement un nouveau livreur au réseau</span>
+        <span class="bd g" style="font-size:0.8rem;">Création immédiate</span>
+    </summary>
+    <form method="POST" action="{{ route('ops.couriers.store') }}" style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--line);">
+        @csrf
+        <div class="grid g2" style="margin-bottom:12px;">
+            <x-field label="Nom et Prénom du livreur *" name="name" :value="old('name')" placeholder="Ex: Anis Ben Salem" required />
+            <x-field label="Téléphone mobile *" name="phone" :value="old('phone')" placeholder="Ex: 98123456" required />
+        </div>
+
+        <div class="grid g2" style="margin-bottom:12px;">
+            <x-field label="Email de connexion *" name="email" type="email" :value="old('email')" placeholder="livreur@fromdarna.tn" required />
+            <x-field label="Mot de passe initial *" name="password" type="text" :value="old('password', 'livreur123')" helper="Défaut: livreur123" required />
+        </div>
+
+        <div class="grid g3" style="margin-bottom:12px;">
+            <label class="f">
+                Zone de livraison * :
+                <select name="zone_id" required>
+                    @foreach($zones as $z)
+                        <option value="{{ $z->id }}" {{ old('zone_id') == $z->id ? 'selected' : '' }}>
+                            {{ $z->name }} ({{ $z->ar_name }})
+                        </option>
+                    @endforeach
+                </select>
+            </label>
+
+            <label class="f">
+                Moyen de transport * :
+                <select name="vehicle_type" required>
+                    <option value="scooter" {{ old('vehicle_type') === 'scooter' ? 'selected' : '' }}>🛵 Scooter</option>
+                    <option value="moto" {{ old('vehicle_type') === 'moto' ? 'selected' : '' }}>🏍️ Moto</option>
+                    <option value="voiture" {{ old('vehicle_type') === 'voiture' ? 'selected' : '' }}>🚗 Voiture</option>
+                    <option value="velo" {{ old('vehicle_type') === 'velo' ? 'selected' : '' }}>🚲 Vélo</option>
+                </select>
+            </label>
+
+            <x-field label="N° CIN (Optionnel)" name="cin_number" :value="old('cin_number')" placeholder="09876543" />
+        </div>
+
+        <button type="submit" class="btn olive glow" style="padding:10px 18px;">
+            ✓ Enregistrer & Activer le livreur
+        </button>
+    </form>
+</details>
+
 {{-- Section 1 : Candidatures de livreurs en attente de validation par l'Admin --}}
 <x-card style="border-left: 4px solid var(--accent, #98551C); background: #FFFDF9;">
     <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px;">

@@ -387,7 +387,75 @@ class OpsController extends Controller
             ->take(10)
             ->get();
 
-        return view('ops.couriers', compact('couriers', 'pendingApplications', 'reviewedApplications', 'pendingDrops', 'validatedDrops'));
+        $zones = Zone::all();
+
+        return view('ops.couriers', compact('couriers', 'pendingApplications', 'reviewedApplications', 'pendingDrops', 'validatedDrops', 'zones'));
+    }
+
+    /**
+     * Ajouter directement un livreur depuis la console Admin
+     */
+    public function courierStore(Request $request)
+    {
+        $validated = $request->validate([
+            'name'         => 'required|string|max:100',
+            'phone'        => 'required|string|max:20|unique:users,phone',
+            'email'        => 'required|email|max:100|unique:users,email',
+            'password'     => 'required|string|min:6',
+            'zone_id'      => 'required|exists:zones,id',
+            'vehicle_type' => 'required|in:scooter,moto,voiture,velo',
+            'cin_number'   => 'nullable|string|max:20',
+        ], [
+            'name.required'         => 'Le nom du livreur est obligatoire.',
+            'phone.required'        => 'Le téléphone est obligatoire.',
+            'phone.unique'          => 'Ce numéro de téléphone est déjà utilisé.',
+            'email.required'        => 'L\'adresse email est obligatoire.',
+            'email.unique'          => 'Cet email est déjà associé à un compte.',
+            'password.required'     => 'Le mot de passe est obligatoire.',
+            'password.min'          => 'Le mot de passe doit comporter au moins 6 caractères.',
+            'zone_id.required'      => 'Veuillez sélectionner la zone de livraison.',
+            'vehicle_type.required' => 'Veuillez sélectionner le moyen de transport.',
+        ]);
+
+        $zone = Zone::find($validated['zone_id']);
+
+        // 1. Création de l'utilisateur actif
+        $user = User::create([
+            'name'     => $validated['name'],
+            'phone'    => $validated['phone'],
+            'email'    => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role'     => 'courier',
+            'status'   => 'active',
+        ]);
+
+        // 2. Initialiser sa position GPS dans sa zone
+        CourierLocation::create([
+            'user_id'      => $user->id,
+            'latitude'     => $zone?->latitude ?? 36.6175,
+            'longitude'    => $zone?->longitude ?? 10.4990,
+            'heading'      => 0,
+            'speed'        => 0,
+            'battery'      => 100,
+            'is_online'    => false,
+            'last_ping_at' => now(),
+        ]);
+
+        // 3. Fiche de suivi administrative
+        CourierApplication::create([
+            'user_id'      => $user->id,
+            'zone_id'      => $zone?->id,
+            'name'         => $user->name,
+            'phone'        => $user->phone,
+            'email'        => $user->email,
+            'vehicle_type' => $validated['vehicle_type'],
+            'cin_number'   => $validated['cin_number'] ?? null,
+            'status'       => 'approved',
+            'reviewed_by'  => auth()->id() ?? 1,
+            'reviewed_at'  => now(),
+        ]);
+
+        return back()->with('success', "Livreur « {$user->name} » ajouté avec succès ! Il peut se connecter dès maintenant sur l'espace livreur avec ses identifiants.");
     }
 
     /**
