@@ -5,7 +5,8 @@
 @section('content')
 <x-title title="Flotte des livreurs & Recrutement" sub="Validation des candidatures de livreurs, positions GPS et gestion du cash">
     <x-slot name="actions">
-        <x-btn :href="route('ops.dispatch')">🗺️ Dispatch temps réel</x-btn>
+        <x-btn :href="route('ops.couriers.create')" class="glow">➕ Ajouter un livreur</x-btn>
+        <x-btn :href="route('ops.dispatch')" variant="ghost">🗺️ Dispatch temps réel</x-btn>
     </x-slot>
 </x-title>
 
@@ -254,9 +255,10 @@
     @else
         <div style="padding:28px 16px;background:#F9F9F9;border-radius:8px;text-align:center;">
             <p style="margin:0 0 6px 0;font-weight:700;font-size:1rem;color:var(--tx);">🛵 Aucun livreur actif pour le moment</p>
-            <p class="mut" style="margin:0;font-size:0.85rem;">
-                Les livreurs confirmés par l'administration ou promus avec le rôle coursier apparaîtront ici.
+            <p class="mut" style="margin:0 0 14px 0;font-size:0.85rem;">
+                Les livreurs confirmés par l'administration ou créés directement apparaîtront ici.
             </p>
+            <x-btn :href="route('ops.couriers.create')" class="glow">➕ Ajouter un premier livreur</x-btn>
         </div>
     @endif
 </x-card>

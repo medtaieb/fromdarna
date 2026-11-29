@@ -33,8 +33,8 @@ class OpsController extends Controller
         $rejectedToday = Order::whereIn('status', ['REJECTED', 'CANCELLED', 'FAILED'])
             ->whereDate('created_at', today())
             ->count();
-        $acceptanceRate = $totalToday > 0 
-            ? round((($totalToday - $rejectedToday) / $totalToday) * 100) 
+        $acceptanceRate = $totalToday > 0
+            ? round((($totalToday - $rejectedToday) / $totalToday) * 100)
             : 98;
 
         // Délai médian de livraison aujourd'hui
@@ -47,13 +47,13 @@ class OpsController extends Controller
             return $o->created_at->diffInMinutes($o->delivered_at);
         })->sort()->values();
 
-        $medianDelayMinutes = $delays->isNotEmpty() 
-            ? $delays->get((int) floor($delays->count() / 2)) 
+        $medianDelayMinutes = $delays->isNotEmpty()
+            ? $delays->get((int) floor($delays->count() / 2))
             : 32;
 
         // Cash non encore déposé par la flotte
         $couriers = User::where('role', 'courier')->get();
-        $uncollectedCashMillimes = $couriers->sum(fn ($c) => $c->getHeldCashMillimes());
+        $uncollectedCashMillimes = $couriers->sum(fn($c) => $c->getHeldCashMillimes());
 
         // 2. Alertes en temps réel (Escalation Alerts)
         // a) Restaurant sans réponse > 60s
@@ -79,7 +79,7 @@ class OpsController extends Controller
             ->get();
 
         // d) Livreurs ayant dépassé le plafond de cash (150 TND)
-        $cashLimitExceededCouriers = $couriers->filter(fn ($c) => $c->isCashLimitExceeded());
+        $cashLimitExceededCouriers = $couriers->filter(fn($c) => $c->isCashLimitExceeded());
 
         // e) Incidents de terrain ouverts
         $openIncidents = OrderIncident::with(['order.store', 'courier'])
@@ -94,12 +94,12 @@ class OpsController extends Controller
         $maxPerHour = 1;
 
         foreach ($hoursRange as $hour) {
-            $count = $todayOrders->filter(fn ($o) => (int) $o->created_at->format('H') === $hour)->count();
+            $count = $todayOrders->filter(fn($o) => (int) $o->created_at->format('H') === $hour)->count();
             if ($count > $maxPerHour) {
                 $maxPerHour = $count;
             }
             $hourlyStats[] = [
-                'hour'  => $hour . ' h',
+                'hour' => $hour . ' h',
                 'count' => $count,
             ];
         }
@@ -138,10 +138,10 @@ class OpsController extends Controller
             $q = trim($request->input('q'));
             $query->where(function ($b) use ($q) {
                 $b->where('ref', 'like', "%{$q}%")
-                  ->orWhere('delivery_phone', 'like', "%{$q}%")
-                  ->orWhere('delivery_landmark', 'like', "%{$q}%")
-                  ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$q}%"))
-                  ->orWhereHas('store', fn ($s) => $s->where('name', 'like', "%{$q}%"));
+                    ->orWhere('delivery_phone', 'like', "%{$q}%")
+                    ->orWhere('delivery_landmark', 'like', "%{$q}%")
+                    ->orWhereHas('user', fn($u) => $u->where('name', 'like', "%{$q}%"))
+                    ->orWhereHas('store', fn($s) => $s->where('name', 'like', "%{$q}%"));
             });
         }
 
@@ -175,7 +175,7 @@ class OpsController extends Controller
             ->firstOrFail();
 
         $couriers = User::where('role', 'courier')
-            ->with(['courierLocation', 'assignedOrders' => fn ($q) => $q->whereIn('status', ['ACCEPTED', 'READY', 'PICKED_UP'])])
+            ->with(['courierLocation', 'assignedOrders' => fn($q) => $q->whereIn('status', ['ACCEPTED', 'READY', 'PICKED_UP'])])
             ->get();
 
         return view('ops.order-show', compact('order', 'couriers'));
@@ -191,8 +191,8 @@ class OpsController extends Controller
         ]);
 
         $order->update([
-            'courier_id'  => $validated['courier_id'],
-            'status'      => $order->status === 'PLACED' ? 'ACCEPTED' : $order->status,
+            'courier_id' => $validated['courier_id'],
+            'status' => $order->status === 'PLACED' ? 'ACCEPTED' : $order->status,
             'accepted_at' => $order->accepted_at ?? now(),
         ]);
 
@@ -212,13 +212,13 @@ class OpsController extends Controller
         $status = $validated['status'];
         $updates = ['status' => $status];
 
-        if ($status === 'ACCEPTED' && ! $order->accepted_at) {
+        if ($status === 'ACCEPTED' && !$order->accepted_at) {
             $updates['accepted_at'] = now();
-        } elseif ($status === 'READY' && ! $order->ready_at) {
+        } elseif ($status === 'READY' && !$order->ready_at) {
             $updates['ready_at'] = now();
-        } elseif ($status === 'PICKED_UP' && ! $order->picked_up_at) {
+        } elseif ($status === 'PICKED_UP' && !$order->picked_up_at) {
             $updates['picked_up_at'] = now();
-        } elseif ($status === 'DELIVERED' && ! $order->delivered_at) {
+        } elseif ($status === 'DELIVERED' && !$order->delivered_at) {
             $updates['delivered_at'] = now();
             $updates['payment_status'] = 'paid';
         } elseif ($status === 'CANCELLED') {
@@ -246,7 +246,7 @@ class OpsController extends Controller
         }
 
         $order->update([
-            'status'           => 'CANCELLED',
+            'status' => 'CANCELLED',
             'rejection_reason' => $reason,
         ]);
 
@@ -271,9 +271,12 @@ class OpsController extends Controller
             ->get();
 
         $couriers = User::where('role', 'courier')
-            ->with(['courierLocation', 'assignedOrders' => function ($q) {
-                $q->whereIn('status', ['ACCEPTED', 'READY', 'PICKED_UP']);
-            }])
+            ->with([
+                'courierLocation',
+                'assignedOrders' => function ($q) {
+                    $q->whereIn('status', ['ACCEPTED', 'READY', 'PICKED_UP']);
+                }
+            ])
             ->get();
 
         return view('ops.dispatch', compact('ordersToAssign', 'activeDeliveries', 'couriers'));
@@ -295,17 +298,17 @@ class OpsController extends Controller
                     ->count();
 
                 return [
-                    'id'           => $courier->id,
-                    'name'         => $courier->name,
-                    'phone'        => $courier->phone,
-                    'active_orders'=> $activeCount,
-                    'battery'      => $loc?->battery ?? 85,
-                    'speed'        => $loc?->speed ?? 0,
-                    'heading'      => $loc?->heading ?? 0,
-                    'is_online'    => $loc?->is_online ?? true,
-                    'lat'          => $loc?->latitude ?? 36.6191,
-                    'lng'          => $loc?->longitude ?? 10.5012,
-                    'last_ping'    => $loc?->last_ping_at?->diffForHumans() ?? 'Récemment',
+                    'id' => $courier->id,
+                    'name' => $courier->name,
+                    'phone' => $courier->phone,
+                    'active_orders' => $activeCount,
+                    'battery' => $loc?->battery ?? 85,
+                    'speed' => $loc?->speed ?? 0,
+                    'heading' => $loc?->heading ?? 0,
+                    'is_online' => $loc?->is_online ?? true,
+                    'lat' => $loc?->latitude ?? 36.6191,
+                    'lng' => $loc?->longitude ?? 10.5012,
+                    'last_ping' => $loc?->last_ping_at?->diffForHumans() ?? 'Récemment',
                 ];
             });
 
@@ -319,39 +322,39 @@ class OpsController extends Controller
                 $transitMinutes = $order->picked_up_at ? $order->picked_up_at->diffInMinutes(now()) : null;
 
                 return [
-                    'id'               => $order->id,
-                    'ref'              => $order->ref,
-                    'status'           => $order->status,
-                    'status_label'     => $order->statusLabel(),
-                    'status_badge'     => $order->statusBadgeType(),
-                    'created_at_time'  => $order->created_at->format('H:i'),
-                    'elapsed_minutes'  => $elapsedMinutes,
-                    'transit_minutes'  => $transitMinutes,
-                    'total_tnd'        => Money::tnd($order->total_millimes),
-                    'store'            => [
+                    'id' => $order->id,
+                    'ref' => $order->ref,
+                    'status' => $order->status,
+                    'status_label' => $order->statusLabel(),
+                    'status_badge' => $order->statusBadgeType(),
+                    'created_at_time' => $order->created_at->format('H:i'),
+                    'elapsed_minutes' => $elapsedMinutes,
+                    'transit_minutes' => $transitMinutes,
+                    'total_tnd' => Money::tnd($order->total_millimes),
+                    'store' => [
                         'name' => $order->store->name,
-                        'lat'  => (float)($order->store->latitude ?? 36.6175),
-                        'lng'  => (float)($order->store->longitude ?? 10.4990),
+                        'lat' => (float) ($order->store->latitude ?? 36.6175),
+                        'lng' => (float) ($order->store->longitude ?? 10.4990),
                     ],
-                    'customer'         => [
-                        'city'     => $order->delivery_city,
+                    'customer' => [
+                        'city' => $order->delivery_city,
                         'landmark' => $order->delivery_landmark,
-                        'lat'      => (float)($order->delivery_lat ?? 36.6191),
-                        'lng'      => (float)($order->delivery_lng ?? 10.5012),
+                        'lat' => (float) ($order->delivery_lat ?? 36.6191),
+                        'lng' => (float) ($order->delivery_lng ?? 10.5012),
                     ],
-                    'courier'          => $order->courier ? [
-                        'id'   => $order->courier->id,
+                    'courier' => $order->courier ? [
+                        'id' => $order->courier->id,
                         'name' => $order->courier->name,
-                        'lat'  => (float)($order->courier->courierLocation?->latitude ?? 36.6185),
-                        'lng'  => (float)($order->courier->courierLocation?->longitude ?? 10.5020),
+                        'lat' => (float) ($order->courier->courierLocation?->latitude ?? 36.6185),
+                        'lng' => (float) ($order->courier->courierLocation?->longitude ?? 10.5020),
                     ] : null,
                 ];
             });
 
         return response()->json([
             'timestamp' => now()->toIso8601String(),
-            'couriers'  => $couriers,
-            'orders'    => $orders,
+            'couriers' => $couriers,
+            'orders' => $orders,
         ]);
     }
 
@@ -390,6 +393,15 @@ class OpsController extends Controller
         $zones = Zone::all();
 
         return view('ops.couriers', compact('couriers', 'pendingApplications', 'reviewedApplications', 'pendingDrops', 'validatedDrops', 'zones'));
+    }
+
+    /**
+     * Formulaire de création directe d'un livreur
+     */
+    public function courierCreate()
+    {
+        $zones = Zone::all();
+        return view('ops.courier-create', compact('zones'));
     }
 
     /**
@@ -464,7 +476,7 @@ class OpsController extends Controller
     public function approveCourierApplication(Request $request, CourierApplication $application)
     {
         $application->update([
-            'status'      => 'approved',
+            'status' => 'approved',
             'reviewed_by' => auth()->id() ?? 1,
             'reviewed_at' => now(),
         ]);
@@ -472,19 +484,19 @@ class OpsController extends Controller
         if ($application->user) {
             $application->user->update([
                 'status' => 'active',
-                'role'   => 'courier',
+                'role' => 'courier',
             ]);
 
             // Initialiser la géolocalisation du livreur dans sa zone
             CourierLocation::firstOrCreate(
                 ['user_id' => $application->user_id],
                 [
-                    'latitude'     => $application->zone?->latitude ?? 36.6175,
-                    'longitude'    => $application->zone?->longitude ?? 10.4990,
-                    'heading'      => 0,
-                    'speed'        => 0,
-                    'battery'      => 100,
-                    'is_online'    => false,
+                    'latitude' => $application->zone?->latitude ?? 36.6175,
+                    'longitude' => $application->zone?->longitude ?? 10.4990,
+                    'heading' => 0,
+                    'speed' => 0,
+                    'battery' => 100,
+                    'is_online' => false,
                     'last_ping_at' => now(),
                 ]
             );
@@ -501,10 +513,10 @@ class OpsController extends Controller
         $reason = $request->input('reason', 'Dossier non retenu par l\'administration');
 
         $application->update([
-            'status'           => 'rejected',
+            'status' => 'rejected',
             'rejection_reason' => $reason,
-            'reviewed_by'      => auth()->id() ?? 1,
-            'reviewed_at'      => now(),
+            'reviewed_by' => auth()->id() ?? 1,
+            'reviewed_at' => now(),
         ]);
 
         if ($application->user) {
@@ -522,7 +534,7 @@ class OpsController extends Controller
     public function validateCashDrop(Request $request, CourierCashDrop $drop)
     {
         $drop->update([
-            'status'       => 'validated',
+            'status' => 'validated',
             'validated_by' => auth()->id() ?? 1,
             'validated_at' => now(),
         ]);
@@ -557,7 +569,7 @@ class OpsController extends Controller
         ]);
 
         $incident->update([
-            'status'           => 'resolved',
+            'status' => 'resolved',
             'resolution_notes' => $validated['resolution_notes'],
         ]);
 
@@ -588,28 +600,28 @@ class OpsController extends Controller
     public function storeStore(Request $request)
     {
         $validated = $request->validate([
-            'name'                 => 'required|string|max:100',
-            'zone_id'              => 'required|exists:zones,id',
-            'kind'                 => 'required|string|max:100',
-            'emoji'                => 'nullable|string|max:10',
-            'commission_percent'   => 'nullable|numeric|min:0|max:50',
-            'commission_bps'       => 'nullable|integer|min:0|max:5000',
-            'avg_prep_minutes'     => 'required|integer|min:5|max:120',
-            'min_order_millimes'   => 'nullable|integer|min:0',
-            'phone'                => 'nullable|string|max:20',
-            'address'              => 'nullable|string|max:255',
-            'latitude'             => 'nullable|numeric',
-            'longitude'            => 'nullable|numeric',
-            'is_open'              => 'nullable|boolean',
+            'name' => 'required|string|max:100',
+            'zone_id' => 'required|exists:zones,id',
+            'kind' => 'required|string|max:100',
+            'emoji' => 'nullable|string|max:10',
+            'commission_percent' => 'nullable|numeric|min:0|max:50',
+            'commission_bps' => 'nullable|integer|min:0|max:5000',
+            'avg_prep_minutes' => 'required|integer|min:5|max:120',
+            'min_order_millimes' => 'nullable|integer|min:0',
+            'phone' => 'nullable|string|max:20',
+            'address' => 'nullable|string|max:255',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
+            'is_open' => 'nullable|boolean',
             // Compte gérant partenaire
-            'manager_name'         => 'nullable|string|max:100',
-            'manager_email'        => 'nullable|email|max:100',
-            'manager_password'     => 'nullable|string|min:6',
-            'manager_phone'        => 'nullable|string|max:20',
+            'manager_name' => 'nullable|string|max:100',
+            'manager_email' => 'nullable|email|max:100',
+            'manager_password' => 'nullable|string|min:6',
+            'manager_phone' => 'nullable|string|max:20',
         ]);
 
         $commBps = isset($validated['commission_percent'])
-            ? (int) round(((float)$validated['commission_percent']) * 100)
+            ? (int) round(((float) $validated['commission_percent']) * 100)
             : ($validated['commission_bps'] ?? 1200);
 
         $baseSlug = Str::slug($validated['name']);
@@ -625,7 +637,7 @@ class OpsController extends Controller
             $user = User::where('email', $validated['manager_email'])->first();
             if ($user) {
                 $user->update([
-                    'role'   => 'partner_owner',
+                    'role' => 'partner_owner',
                     'status' => 'active',
                 ]);
                 if (!empty($validated['manager_password'])) {
@@ -634,38 +646,38 @@ class OpsController extends Controller
                 $partnerUserId = $user->id;
             } else {
                 $createdPartner = User::create([
-                    'name'     => $validated['manager_name'] ?: $validated['name'],
-                    'email'    => $validated['manager_email'],
-                    'phone'    => $validated['manager_phone'] ?? $validated['phone'] ?? null,
+                    'name' => $validated['manager_name'] ?: $validated['name'],
+                    'email' => $validated['manager_email'],
+                    'phone' => $validated['manager_phone'] ?? $validated['phone'] ?? null,
                     'password' => Hash::make($validated['manager_password'] ?? 'fromdarna123'),
-                    'role'     => 'partner_owner',
-                    'status'   => 'active',
+                    'role' => 'partner_owner',
+                    'status' => 'active',
                 ]);
                 $partnerUserId = $createdPartner->id;
             }
         }
 
         $store = Store::create([
-            'user_id'            => $partnerUserId,
-            'name'               => $validated['name'],
-            'slug'               => $slug,
-            'zone_id'            => $validated['zone_id'],
-            'kind'               => $validated['kind'],
-            'emoji'              => $validated['emoji'] ?? '🍽️',
-            'commission_bps'     => $commBps,
-            'avg_prep_minutes'   => $validated['avg_prep_minutes'],
+            'user_id' => $partnerUserId,
+            'name' => $validated['name'],
+            'slug' => $slug,
+            'zone_id' => $validated['zone_id'],
+            'kind' => $validated['kind'],
+            'emoji' => $validated['emoji'] ?? '🍽️',
+            'commission_bps' => $commBps,
+            'avg_prep_minutes' => $validated['avg_prep_minutes'],
             'min_order_millimes' => $validated['min_order_millimes'] ?? 10000,
-            'phone'              => $validated['phone'] ?? '+216 72 000 000',
-            'address'            => $validated['address'] ?? 'Centre-ville',
-            'latitude'           => $validated['latitude'] ?? 36.6175,
-            'longitude'          => $validated['longitude'] ?? 10.4990,
-            'is_open'            => $request->boolean('is_open'),
+            'phone' => $validated['phone'] ?? '+216 72 000 000',
+            'address' => $validated['address'] ?? 'Centre-ville',
+            'latitude' => $validated['latitude'] ?? 36.6175,
+            'longitude' => $validated['longitude'] ?? 10.4990,
+            'is_open' => $request->boolean('is_open'),
         ]);
 
         // Créer une première catégorie par défaut
         Category::create([
-            'store_id'   => $store->id,
-            'name'       => 'Plats Principaux',
+            'store_id' => $store->id,
+            'name' => 'Plats Principaux',
             'sort_order' => 1,
         ]);
 
@@ -690,36 +702,36 @@ class OpsController extends Controller
         $store = Store::findOrFail($id);
 
         $validated = $request->validate([
-            'name'                 => 'required|string|max:100',
-            'kind'                 => 'nullable|string|max:100',
-            'emoji'                => 'nullable|string|max:10',
-            'commission_percent'   => 'nullable|numeric|min:0|max:50',
-            'commission_bps'       => 'nullable|integer|min:0|max:5000',
-            'avg_prep_minutes'     => 'required|integer|min:5|max:120',
-            'phone'                => 'nullable|string|max:20',
-            'address'              => 'nullable|string|max:255',
-            'latitude'             => 'nullable|numeric',
-            'longitude'            => 'nullable|numeric',
-            'zone_id'              => 'required|exists:zones,id',
-            'is_open'              => 'nullable|boolean',
+            'name' => 'required|string|max:100',
+            'kind' => 'nullable|string|max:100',
+            'emoji' => 'nullable|string|max:10',
+            'commission_percent' => 'nullable|numeric|min:0|max:50',
+            'commission_bps' => 'nullable|integer|min:0|max:5000',
+            'avg_prep_minutes' => 'required|integer|min:5|max:120',
+            'phone' => 'nullable|string|max:20',
+            'address' => 'nullable|string|max:255',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
+            'zone_id' => 'required|exists:zones,id',
+            'is_open' => 'nullable|boolean',
         ]);
 
         $commBps = isset($validated['commission_percent'])
-            ? (int) round(((float)$validated['commission_percent']) * 100)
+            ? (int) round(((float) $validated['commission_percent']) * 100)
             : ($validated['commission_bps'] ?? $store->commission_bps ?? 1200);
 
         $store->update([
-            'name'             => $validated['name'],
-            'kind'             => $validated['kind'] ?? $store->kind,
-            'emoji'            => $validated['emoji'] ?? $store->emoji,
-            'commission_bps'   => $commBps,
+            'name' => $validated['name'],
+            'kind' => $validated['kind'] ?? $store->kind,
+            'emoji' => $validated['emoji'] ?? $store->emoji,
+            'commission_bps' => $commBps,
             'avg_prep_minutes' => $validated['avg_prep_minutes'],
-            'phone'            => $validated['phone'],
-            'address'          => $validated['address'],
-            'latitude'         => $validated['latitude'] ?? $store->latitude,
-            'longitude'        => $validated['longitude'] ?? $store->longitude,
-            'zone_id'          => $validated['zone_id'],
-            'is_open'          => $request->boolean('is_open'),
+            'phone' => $validated['phone'],
+            'address' => $validated['address'],
+            'latitude' => $validated['latitude'] ?? $store->latitude,
+            'longitude' => $validated['longitude'] ?? $store->longitude,
+            'zone_id' => $validated['zone_id'],
+            'is_open' => $request->boolean('is_open'),
         ]);
 
         return back()->with('success', "Restaurant « {$store->name} » mis à jour avec succès.");
@@ -731,7 +743,7 @@ class OpsController extends Controller
     public function storeToggleStatus($id)
     {
         $store = Store::findOrFail($id);
-        $store->update(['is_open' => ! $store->is_open]);
+        $store->update(['is_open' => !$store->is_open]);
         $status = $store->is_open ? 'activé (ouvert)' : 'désactivé (fermé)';
         return back()->with('success', "Le restaurant {$store->name} est maintenant {$status}.");
     }
@@ -743,7 +755,7 @@ class OpsController extends Controller
     {
         $store = Store::findOrFail($id);
         $name = $store->name;
-        
+
         $productIds = $store->products()->pluck('products.id');
         \App\Models\CartItem::whereIn('product_id', $productIds)->delete();
 
@@ -782,8 +794,8 @@ class OpsController extends Controller
         $order = Category::where('store_id', $store->id)->count() + 1;
 
         Category::create([
-            'store_id'   => $store->id,
-            'name'       => $validated['name'],
+            'store_id' => $store->id,
+            'name' => $validated['name'],
             'sort_order' => $order,
         ]);
 
@@ -810,10 +822,10 @@ class OpsController extends Controller
         $store = Store::findOrFail($id);
 
         $validated = $request->validate([
-            'category_id'  => 'required|exists:categories,id',
-            'name'         => 'required|string|max:100',
-            'description'  => 'nullable|string|max:255',
-            'price_tnd'    => 'required|numeric|min:0.1',
+            'category_id' => 'required|exists:categories,id',
+            'name' => 'required|string|max:100',
+            'description' => 'nullable|string|max:255',
+            'price_tnd' => 'required|numeric|min:0.1',
             'is_available' => 'nullable|boolean',
         ]);
 
@@ -821,12 +833,12 @@ class OpsController extends Controller
         $sort = Product::where('category_id', $validated['category_id'])->count() + 1;
 
         Product::create([
-            'category_id'    => $validated['category_id'],
-            'name'           => $validated['name'],
-            'description'    => $validated['description'] ?? null,
+            'category_id' => $validated['category_id'],
+            'name' => $validated['name'],
+            'description' => $validated['description'] ?? null,
             'price_millimes' => $priceMillimes,
-            'is_available'   => $request->boolean('is_available', true),
-            'sort_order'     => $sort,
+            'is_available' => $request->boolean('is_available', true),
+            'sort_order' => $sort,
         ]);
 
         return back()->with('success', "Plat « {$validated['name']} » ajouté avec succès au menu (" . number_format($validated['price_tnd'], 3, ',', ' ') . " TND).");
@@ -838,21 +850,21 @@ class OpsController extends Controller
     public function productUpdate(Request $request, Product $product)
     {
         $validated = $request->validate([
-            'name'         => 'required|string|max:100',
-            'category_id'  => 'required|exists:categories,id',
-            'description'  => 'nullable|string|max:255',
-            'price_tnd'    => 'required|numeric|min:0.1',
+            'name' => 'required|string|max:100',
+            'category_id' => 'required|exists:categories,id',
+            'description' => 'nullable|string|max:255',
+            'price_tnd' => 'required|numeric|min:0.1',
             'is_available' => 'nullable|boolean',
         ]);
 
         $priceMillimes = (int) round($validated['price_tnd'] * 1000);
 
         $product->update([
-            'name'           => $validated['name'],
-            'category_id'    => $validated['category_id'],
-            'description'    => $validated['description'] ?? null,
+            'name' => $validated['name'],
+            'category_id' => $validated['category_id'],
+            'description' => $validated['description'] ?? null,
             'price_millimes' => $priceMillimes,
-            'is_available'   => $request->boolean('is_available'),
+            'is_available' => $request->boolean('is_available'),
         ]);
 
         return back()->with('success', "Plat « {$product->name} » mis à jour avec succès.");
@@ -863,7 +875,7 @@ class OpsController extends Controller
      */
     public function productToggle(Product $product)
     {
-        $product->update(['is_available' => ! $product->is_available]);
+        $product->update(['is_available' => !$product->is_available]);
         $status = $product->is_available ? 'disponible en commande' : 'marqué en rupture de stock';
         return back()->with('success', "Le plat « {$product->name} » est maintenant {$status}.");
     }
@@ -895,7 +907,7 @@ class OpsController extends Controller
      */
     public function zoneToggleStatus(Zone $zone)
     {
-        $zone->update(['is_active' => ! $zone->is_active]);
+        $zone->update(['is_active' => !$zone->is_active]);
         $state = $zone->is_active ? 'activée' : 'suspendue';
         return back()->with('success', "La zone {$zone->name} est maintenant {$state}.");
     }
@@ -916,12 +928,12 @@ class OpsController extends Controller
             $net = $sales - $comm;
 
             return [
-                'store'      => $store,
-                'count'      => $delivered->count(),
-                'sales'      => $sales,
+                'store' => $store,
+                'count' => $delivered->count(),
+                'sales' => $sales,
                 'commission' => $comm,
-                'net'        => $net,
-                'status'     => $net > 0 ? 'À verser' : 'Réglé',
+                'net' => $net,
+                'status' => $net > 0 ? 'À verser' : 'Réglé',
             ];
         });
 
@@ -948,8 +960,8 @@ class OpsController extends Controller
             $q = trim($request->input('q'));
             $query->where(function ($b) use ($q) {
                 $b->where('name', 'like', "%{$q}%")
-                  ->orWhere('phone', 'like', "%{$q}%")
-                  ->orWhere('email', 'like', "%{$q}%");
+                    ->orWhere('phone', 'like', "%{$q}%")
+                    ->orWhere('email', 'like', "%{$q}%");
             });
         }
 
@@ -994,12 +1006,12 @@ class OpsController extends Controller
     public function zoneUpdate(Request $request, Zone $zone)
     {
         $validated = $request->validate([
-            'delivery_fee_tnd'           => 'required|numeric|min:0',
+            'delivery_fee_tnd' => 'required|numeric|min:0',
             'estimated_delivery_minutes' => 'required|integer|min:5|max:120',
         ]);
 
         $zone->update([
-            'delivery_fee_millimes'      => (int) round($validated['delivery_fee_tnd'] * 1000),
+            'delivery_fee_millimes' => (int) round($validated['delivery_fee_tnd'] * 1000),
             'estimated_delivery_minutes' => $validated['estimated_delivery_minutes'],
         ]);
 
@@ -1017,7 +1029,7 @@ class OpsController extends Controller
             ->get()
             ->map(function ($o) {
                 return [
-                    'date'   => $o->updated_at->format('d/m/Y H:i'),
+                    'date' => $o->updated_at->format('d/m/Y H:i'),
                     'author' => $o->courier?->name ?? ($o->user?->name ?? 'Système'),
                     'action' => 'Transition statut ' . $o->statusLabel(),
                     'object' => '#' . $o->ref . ' · ' . $o->store->name,
@@ -1030,7 +1042,7 @@ class OpsController extends Controller
             ->get()
             ->map(function ($d) {
                 return [
-                    'date'   => $d->created_at->format('d/m/Y H:i'),
+                    'date' => $d->created_at->format('d/m/Y H:i'),
                     'author' => $d->validator?->name ?? $d->courier?->name ?? 'Ops QG',
                     'action' => 'Dépôt cash physique (' . Money::tnd($d->amount_millimes) . ')',
                     'object' => $d->reference . ' · ' . ($d->courier?->name ?? 'Livreur'),
@@ -1043,7 +1055,7 @@ class OpsController extends Controller
             ->get()
             ->map(function ($inc) {
                 return [
-                    'date'   => $inc->created_at->format('d/m/Y H:i'),
+                    'date' => $inc->created_at->format('d/m/Y H:i'),
                     'author' => $inc->courier?->name ?? 'Livreur',
                     'action' => 'Signalement incident: ' . ucfirst(str_replace('_', ' ', $inc->type)),
                     'object' => '#' . ($inc->order?->ref ?? $inc->order_id),
@@ -1058,7 +1070,7 @@ class OpsController extends Controller
     public function ledger()
     {
         $couriers = User::where('role', 'courier')->get();
-        $fleetCash = $couriers->sum(fn ($c) => $c->getHeldCashMillimes());
+        $fleetCash = $couriers->sum(fn($c) => $c->getHeldCashMillimes());
         $hqCash = CourierCashDrop::where('status', 'validated')->sum('amount_millimes');
 
         $deliveredOrders = Order::where('status', 'DELIVERED')->with(['store', 'courier'])->latest()->get();
@@ -1085,59 +1097,59 @@ class OpsController extends Controller
 
             // Encaissement espèces de la commande
             $lines[] = [
-                'num'    => $lineNum++,
-                'date'   => $date,
+                'num' => $lineNum++,
+                'date' => $date,
                 'moment' => "Encaissement espèces commande {$ref}",
-                'debit'  => "Cash détenu par {$courierName}",
+                'debit' => "Cash détenu par {$courierName}",
                 'credit' => "Compensation commande {$ref}",
                 'amount' => $order->total_millimes,
-                'type'   => 'cash',
+                'type' => 'cash',
             ];
 
             // Répartition quote-part restaurant
             $lines[] = [
-                'num'    => $lineNum++,
-                'date'   => $date,
+                'num' => $lineNum++,
+                'date' => $date,
                 'moment' => "Part nette restaurant {$ref}",
-                'debit'  => "Compensation commande {$ref}",
+                'debit' => "Compensation commande {$ref}",
                 'credit' => "Dû au restaurant ({$storeName})",
                 'amount' => $storeNet,
-                'type'   => 'split',
+                'type' => 'split',
             ];
 
             // Commission FromDarna
             $lines[] = [
-                'num'    => $lineNum++,
-                'date'   => $date,
+                'num' => $lineNum++,
+                'date' => $date,
                 'moment' => "Commission FromDarna (" . ($commBps / 100) . "%)",
-                'debit'  => "Compensation commande {$ref}",
+                'debit' => "Compensation commande {$ref}",
                 'credit' => "Produit : Commission FromDarna",
                 'amount' => $commAmount,
-                'type'   => 'revenue',
+                'type' => 'revenue',
             ];
 
             // Frais de livraison
             if ($order->delivery_fee_millimes > 0) {
                 $lines[] = [
-                    'num'    => $lineNum++,
-                    'date'   => $date,
+                    'num' => $lineNum++,
+                    'date' => $date,
                     'moment' => "Frais de livraison {$ref}",
-                    'debit'  => "Compensation commande {$ref}",
+                    'debit' => "Compensation commande {$ref}",
                     'credit' => "Produit : Frais de livraison",
                     'amount' => $order->delivery_fee_millimes,
-                    'type'   => 'revenue',
+                    'type' => 'revenue',
                 ];
             }
 
             // Rémunération du livreur
             $lines[] = [
-                'num'    => $lineNum++,
-                'date'   => $date,
+                'num' => $lineNum++,
+                'date' => $date,
                 'moment' => "Rémunération course {$ref}",
-                'debit'  => "Charge : Rémunération livreurs",
+                'debit' => "Charge : Rémunération livreurs",
                 'credit' => "Dû au livreur ({$courierName})",
                 'amount' => 2500,
-                'type'   => 'expense',
+                'type' => 'expense',
             ];
         }
 
@@ -1146,22 +1158,22 @@ class OpsController extends Controller
         foreach ($validatedDrops as $drop) {
             $date = $drop->validated_at?->format('d/m/Y H:i') ?? $drop->created_at->format('d/m/Y H:i');
             $lines[] = [
-                'num'    => $lineNum++,
-                'date'   => $date,
+                'num' => $lineNum++,
+                'date' => $date,
                 'moment' => "Dépôt physique espèces QG #{$drop->reference}",
-                'debit'  => "Caisse physique QG",
+                'debit' => "Caisse physique QG",
                 'credit' => "Cash détenu par " . ($drop->courier?->name ?? 'Livreur'),
                 'amount' => $drop->amount_millimes,
-                'type'   => 'drop',
+                'type' => 'drop',
             ];
         }
 
         return view('ops.ledger', [
-            'lines'          => $lines,
-            'fleetCash'      => $fleetCash,
-            'hqCash'         => $hqCash,
+            'lines' => $lines,
+            'fleetCash' => $fleetCash,
+            'hqCash' => $hqCash,
             'restaurantsDue' => $restaurantsDue,
-            'couriersDue'    => $couriersDue,
+            'couriersDue' => $couriersDue,
         ]);
     }
 }

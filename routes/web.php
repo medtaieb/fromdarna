@@ -119,6 +119,7 @@ Route::prefix('ops')->middleware(['auth', 'role:ops,admin,finance'])->group(func
     Route::post('/zones/{zone}/toggle', [OpsController::class, 'zoneToggleStatus'])->name('ops.zones.toggle');
 
     Route::get('/livreurs', [OpsController::class, 'couriers'])->name('ops.couriers');
+    Route::get('/livreurs/creer', [OpsController::class, 'courierCreate'])->name('ops.couriers.create');
     Route::post('/livreurs', [OpsController::class, 'courierStore'])->name('ops.couriers.store');
     Route::post('/livreurs/candidatures/{application}/valider', [OpsController::class, 'approveCourierApplication'])->name('ops.couriers.applications.approve');
     Route::post('/livreurs/candidatures/{application}/rejeter', [OpsController::class, 'rejectCourierApplication'])->name('ops.couriers.applications.reject');
