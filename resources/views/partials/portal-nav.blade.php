@@ -24,6 +24,13 @@
     <a class="brand" href="{{ route('home') }}"><span class="logo" role="img" aria-label="Logo Cooked by Us"></span>Cooked by Us</a>
     <div class="role">{{ $title }}</div>
 
+    @if(auth()->check() && auth()->user()->isOps() && $role === 'partner')
+        <div style="padding:8px 12px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:8px;margin:8px 10px;font-size:0.8rem;">
+            <div style="color:var(--accent,#d08035);font-weight:700;margin-bottom:2px;">👑 Mode Admin</div>
+            <a href="{{ route('ops.stores') }}" style="color:#fff;text-decoration:underline;font-size:0.75rem;">← Retour Console Ops</a>
+        </div>
+    @endif
+
     @foreach ($groups as $group => $items)
         <div class="sg">{{ $group }}</div>
         @foreach ($items as $item)

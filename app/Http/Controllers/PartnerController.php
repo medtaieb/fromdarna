@@ -12,11 +12,26 @@ use Illuminate\Support\Facades\Auth;
 class PartnerController extends Controller
 {
     /**
-     * Récupère le restaurant actif du partenaire connecté (ou le premier par défaut)
+     * Récupère le restaurant actif du partenaire connecté (ou le store sélectionné par l'Ops)
      */
     protected function getActiveStore(): ?Store
     {
         $user = Auth::user();
+
+        // Si l'utilisateur est Admin / Ops, il peut inspecter n'importe quel restaurant via ?store_id=...
+        if ($user && $user->isOps()) {
+            if (request()->filled('store_id')) {
+                session(['active_partner_store_id' => (int) request('store_id')]);
+            }
+            if (session()->has('active_partner_store_id')) {
+                $sessionStore = Store::with(['zone', 'categories.products'])->find(session('active_partner_store_id'));
+                if ($sessionStore) {
+                    return $sessionStore;
+                }
+            }
+        }
+
+        // Pour un restaurateur partenaire : son restaurant associé
         if ($user && $user->store) {
             return $user->store;
         }
