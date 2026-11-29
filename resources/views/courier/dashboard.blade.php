@@ -42,12 +42,16 @@
             <form method="POST" action="{{ route('courier.order.status', $availableOrder) }}" style="display:inline">
                 @csrf
                 <input type="hidden" name="status" value="ACCEPTED">
-                <button class="btn olive sm glow" type="submit">Accepter la course</button>
+                <button class="btn olive sm glow" type="submit">✓ Accepter la course</button>
             </form>
         @else
             <button class="btn sm" disabled title="Plafond dépassé">Bloqué (Remise requise)</button>
         @endif
-        <button class="btn ghost sm" type="button">Ignorer</button>
+        <form method="POST" action="{{ route('courier.order.status', $availableOrder) }}" style="display:inline">
+            @csrf
+            <input type="hidden" name="status" value="DECLINED">
+            <button class="btn ghost sm" type="submit">✕ Refuser</button>
+        </form>
     </span>
 </div>
 @endif

@@ -34,8 +34,14 @@
     </form>
 </x-card>
 
+@if(session('success'))
+    <div class="al g mb">
+        <span>✓ {{ session('success') }}</span>
+    </div>
+@endif
+
 <x-card>
-    <x-table :headers="['Nom & Contact', 'Email', 'Rôle système', 'Activité', 'Inscrit le']">
+    <x-table :headers="['Nom & Contact', 'Email', 'Rôle actuel', 'Modifier le rôle', 'Activité', 'Inscrit le']">
         @foreach ($users as $user)
             @php
                 $roleBadges = [
@@ -57,6 +63,21 @@
                 <td class="mut">{{ $user->email ?? '—' }}</td>
                 <td>
                     <x-badge :type="$b[0]">{{ $b[1] }}</x-badge>
+                </td>
+                <td>
+                    <form method="POST" action="{{ route('ops.users.role', $user->id) }}" style="display:flex;gap:6px;align-items:center;">
+                        @csrf
+                        <select name="role" style="padding:4px 8px;font-size:0.8rem;border-radius:6px;min-width:140px;">
+                            <option value="customer" {{ $user->role === 'customer' ? 'selected' : '' }}>Client</option>
+                            <option value="courier" {{ $user->role === 'courier' ? 'selected' : '' }}>Livreur</option>
+                            <option value="partner_owner" {{ $user->role === 'partner_owner' ? 'selected' : '' }}>Partenaire (Gérant)</option>
+                            <option value="partner_staff" {{ $user->role === 'partner_staff' ? 'selected' : '' }}>Partenaire (Staff)</option>
+                            <option value="ops" {{ $user->role === 'ops' ? 'selected' : '' }}>Ops / Dispatch</option>
+                            <option value="admin" {{ $user->role === 'admin' ? 'selected' : '' }}>Admin</option>
+                            <option value="finance" {{ $user->role === 'finance' ? 'selected' : '' }}>Finance</option>
+                        </select>
+                        <button type="submit" class="btn sm ghost" style="padding:4px 8px;font-size:0.75rem;">Appliquer</button>
+                    </form>
                 </td>
                 <td>
                     @if($user->role === 'courier')

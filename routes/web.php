@@ -104,6 +104,7 @@ Route::prefix('ops')->middleware(['auth', 'role:ops,admin,finance'])->group(func
     Route::delete('/produits/{product}', [OpsController::class, 'productDestroy'])->name('ops.products.destroy');
 
     Route::get('/zones', [OpsController::class, 'zones'])->name('ops.zones');
+    Route::post('/zones/{zone}', [OpsController::class, 'zoneUpdate'])->name('ops.zones.update');
     Route::post('/zones/{zone}/toggle', [OpsController::class, 'zoneToggleStatus'])->name('ops.zones.toggle');
 
     Route::get('/livreurs', [OpsController::class, 'couriers'])->name('ops.couriers');
@@ -115,6 +116,7 @@ Route::prefix('ops')->middleware(['auth', 'role:ops,admin,finance'])->group(func
     Route::get('/grand-livre', [OpsController::class, 'ledger'])->name('ops.ledger');
     Route::get('/versements', [OpsController::class, 'payouts'])->name('ops.payouts');
     Route::get('/utilisateurs', [OpsController::class, 'users'])->name('ops.users');
+    Route::post('/utilisateurs/{user}/role', [OpsController::class, 'updateUserRole'])->name('ops.users.role');
     Route::get('/audit', [OpsController::class, 'audit'])->name('ops.audit');
 });
 

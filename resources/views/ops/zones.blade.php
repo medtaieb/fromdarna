@@ -16,7 +16,7 @@
 @endif
 
 <x-card>
-    <x-table :headers="['Zone', 'Nom Arabe', 'Frais de livraison', 'Délai moyen', 'Restaurants', 'Statut opérationnel', 'Action']">
+    <x-table :headers="['Zone', 'Nom Arabe', 'Tarif livraison', 'Délai moyen', 'Restaurants', 'Statut', 'Actions']">
         @foreach ($zones as $zone)
             <tr>
                 <td>
@@ -27,10 +27,31 @@
                     {{ $zone->ar_name }}
                 </td>
                 <td>
-                    <strong style="color:var(--olive);font-size:1.05rem;">{{ \App\Support\Money::tnd($zone->delivery_fee_millimes) }}</strong>
+                    <form method="POST" action="{{ route('ops.zones.update', $zone->id) }}" style="display:flex;gap:6px;align-items:center;">
+                        @csrf
+                        <input 
+                            type="number" 
+                            name="delivery_fee_tnd" 
+                            step="0.5" 
+                            value="{{ $zone->delivery_fee_millimes / 1000 }}" 
+                            style="width:75px;padding:3px 6px;font-size:0.85rem;"
+                            title="Frais en TND"
+                            required
+                        >
+                        <span class="mut" style="font-size:0.8rem;">TND</span>
                 </td>
                 <td>
-                    ⏱️ ≈ {{ $zone->estimated_delivery_minutes }} min
+                        <input 
+                            type="number" 
+                            name="estimated_delivery_minutes" 
+                            value="{{ $zone->estimated_delivery_minutes }}" 
+                            style="width:55px;padding:3px 6px;font-size:0.85rem;"
+                            title="Délai moyen estimé en minutes"
+                            required
+                        >
+                        <span class="mut" style="font-size:0.8rem;">min</span>
+                        <button type="submit" class="btn ghost sm" style="padding:2px 6px;font-size:0.75rem;margin-left:4px;" title="Enregistrer les nouveaux tarifs">💾</button>
+                    </form>
                 </td>
                 <td>
                     <span class="bd g">{{ $zone->stores_count }} restaurant(s)</span>

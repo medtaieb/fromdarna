@@ -149,6 +149,13 @@ class CourierController extends Controller
             return back()->with('success', 'Course acceptée ! Rendez-vous au restaurant.');
         }
 
+        if ($status === 'DECLINED' || $status === 'REJECTED') {
+            $order->update([
+                'courier_id' => null,
+            ]);
+            return back()->with('info', "Course #{$order->ref} refusée et remise en attente pour un autre livreur.");
+        }
+
         if ($status === 'PICKED_UP') {
             $order->update([
                 'status'       => 'PICKED_UP',

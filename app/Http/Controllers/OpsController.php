@@ -787,6 +787,39 @@ class OpsController extends Controller
     }
 
     /**
+     * Modifier le rôle et les autorisations d'un utilisateur
+     */
+    public function updateUserRole(Request $request, User $user)
+    {
+        $validated = $request->validate([
+            'role' => 'required|in:customer,courier,partner_owner,partner_staff,ops,admin,finance',
+        ]);
+
+        $oldRole = $user->role;
+        $user->update(['role' => $validated['role']]);
+
+        return back()->with('success', "Le rôle de {$user->name} a été mis à jour : {$oldRole} ➔ {$user->role}.");
+    }
+
+    /**
+     * Mettre à jour les tarifs et paramètres d'une zone
+     */
+    public function zoneUpdate(Request $request, Zone $zone)
+    {
+        $validated = $request->validate([
+            'delivery_fee_tnd'           => 'required|numeric|min:0',
+            'estimated_delivery_minutes' => 'required|integer|min:5|max:120',
+        ]);
+
+        $zone->update([
+            'delivery_fee_millimes'      => (int) round($validated['delivery_fee_tnd'] * 1000),
+            'estimated_delivery_minutes' => $validated['estimated_delivery_minutes'],
+        ]);
+
+        return back()->with('success', "Tarif et délai de la zone {$zone->name} mis à jour avec succès.");
+    }
+
+    /**
      * Journal d'audit chronologique
      */
     public function audit()
