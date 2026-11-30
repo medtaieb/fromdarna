@@ -27,9 +27,10 @@
                 <div class="row" style="gap:18px;align-items:center;">
                     <form method="POST" action="{{ route('cart.update', $item) }}" class="cart-update-form" style="display:inline-flex;align-items:center;">
                         @csrf @method('PATCH')
-                        <div class="qty glow" style="display:inline-flex;align-items:center;">
+                        <div class="qty" style="display:inline-flex;align-items:center;gap:8px;">
                             <button type="button" class="btn-cart-minus" aria-label="Diminuer la quantité">−</button>
-                            <input type="number" name="quantity" value="{{ $item->quantity }}" min="0" max="20" class="cart-qty-val" style="width:36px;text-align:center;border:none;background:transparent;font-weight:700;font-size:15px;color:inherit;" readonly>
+                            <span class="cart-qty-display" style="min-width:24px;text-align:center;font-weight:700;font-size:16px;color:var(--ink, #1F1B18);">{{ $item->quantity }}</span>
+                            <input type="hidden" name="quantity" value="{{ $item->quantity }}" class="cart-qty-val">
                             <button type="button" class="btn-cart-plus" aria-label="Augmenter la quantité">+</button>
                         </div>
                     </form>

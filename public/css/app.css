@@ -69,7 +69,7 @@ button.btn{border:0;font:700 15px "DM Sans",sans-serif;cursor:pointer}
 .qty{display:inline-flex;align-items:center;gap:10px}
 .qty button{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--rust);background:transparent;color:var(--rust);font-size:18px;cursor:pointer;transition:.2s}
 .qty button:hover{background:var(--rust);color:#fff}
-.qty output{min-width:20px;text-align:center;font-weight:700}
+.qty output, .qty .qty-display, .qty .cart-qty-display{min-width:24px;text-align:center;font-weight:700;font-size:16px;color:var(--ink);user-select:none}
 .map{position:relative;height:210px;border-radius:18px;border:1px solid var(--line);display:grid;place-items:center;background:repeating-linear-gradient(45deg,#F2E2BA 0 14px,#EFDCAE 14px 28px)}
 .map::after{content:"📍";font-size:38px;animation:bob 2s ease-in-out infinite}
 .map span{position:absolute;bottom:10px;left:12px;font-size:12.5px;background:var(--card);padding:3px 10px;border-radius:99px}

@@ -13,15 +13,27 @@
   document.addEventListener('click', e => {
     const btnPlus = e.target.closest('.btn-step-plus');
     if (btnPlus) {
-      const input = btnPlus.closest('form')?.querySelector('.qty-input');
-      if (input) input.value = Math.min(20, (parseInt(input.value) || 1) + 1);
+      const form = btnPlus.closest('form');
+      const input = form?.querySelector('.qty-input');
+      const display = form?.querySelector('.qty-display');
+      if (input) {
+        const val = Math.min(20, (parseInt(input.value) || 1) + 1);
+        input.value = val;
+        if (display) display.textContent = val;
+      }
       return;
     }
 
     const btnMinus = e.target.closest('.btn-step-minus');
     if (btnMinus) {
-      const input = btnMinus.closest('form')?.querySelector('.qty-input');
-      if (input) input.value = Math.max(1, (parseInt(input.value) || 1) - 1);
+      const form = btnMinus.closest('form');
+      const input = form?.querySelector('.qty-input');
+      const display = form?.querySelector('.qty-display');
+      if (input) {
+        const val = Math.max(1, (parseInt(input.value) || 1) - 1);
+        input.value = val;
+        if (display) display.textContent = val;
+      }
       return;
     }
   });
@@ -63,11 +75,10 @@
         // Mise à jour de tous les totaux
         $$('[data-total]').forEach(el => el.textContent = data.cart_total_formatted);
 
-        // Affichage de la barre flottante de commande
+        // Affichage de la barre de commande
         const cbar = document.getElementById('cbar');
         if (cbar) {
           cbar.style.display = 'flex';
-          cbar.classList.add('glow');
         }
 
         // Feedback visuel sur le bouton
@@ -82,7 +93,9 @@
 
         // Remettre la quantité à 1
         const input = form.querySelector('.qty-input');
+        const display = form.querySelector('.qty-display');
         if (input) input.value = 1;
+        if (display) display.textContent = 1;
       }
     } catch (err) {
       console.error(err);
@@ -103,6 +116,7 @@
     if (!form) return;
 
     const input = form.querySelector('.cart-qty-val');
+    const display = form.querySelector('.cart-qty-display');
     if (!input) return;
 
     let currentQty = parseInt(input.value) || 1;
@@ -114,6 +128,7 @@
     }
 
     input.value = newQty;
+    if (display) display.textContent = newQty;
 
     const row = form.closest('[data-line]');
     const formData = new FormData(form);

@@ -46,12 +46,13 @@
                     <form method="POST" action="{{ route('cart.add') }}" class="add-to-cart-form" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;">
                         @csrf
                         <input type="hidden" name="product_id" value="{{ $item->id }}">
-                        <div class="qty glow" style="display:inline-flex;align-items:center;">
+                        <div class="qty" style="display:inline-flex;align-items:center;gap:8px;">
                             <button type="button" class="btn-step-minus" aria-label="Diminuer la quantité">−</button>
-                            <input type="number" name="quantity" value="1" min="1" max="20" class="qty-input" style="width:36px;text-align:center;border:none;background:transparent;font-weight:700;font-size:15px;color:inherit;" readonly>
+                            <span class="qty-display" style="min-width:24px;text-align:center;font-weight:700;font-size:16px;color:var(--ink, #1F1B18);">1</span>
+                            <input type="hidden" name="quantity" value="1" class="qty-input">
                             <button type="button" class="btn-step-plus" aria-label="Augmenter la quantité">+</button>
                         </div>
-                        <button type="submit" class="btn olive sm glow btn-add-cart" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;">
+                        <button type="submit" class="btn olive sm btn-add-cart" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;">
                             <span class="btn-label">＋ Commander</span>
                         </button>
                     </form>
@@ -65,7 +66,7 @@
     @endforelse
 </x-card>
 
-<a class="cbar glow grad-animate" id="cbar" href="{{ route('cart') }}" style="{{ ($cartCount ?? 0) > 0 ? 'display:flex;' : 'display:none;' }}">
+<a class="cbar grad-animate" id="cbar" href="{{ route('cart') }}" style="{{ ($cartCount ?? 0) > 0 ? 'display:flex;' : 'display:none;' }}">
     <span>🛒 <span data-count>{{ $cartCount ?? 0 }}</span> article(s)</span>
     <span>Voir le panier · <span data-total>{{ \App\Support\Money::tnd($cartTotal ?? 0) }}</span> →</span>
 </a>
