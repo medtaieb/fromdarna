@@ -24,19 +24,19 @@
                     <h3>{{ $item->product->name }}</h3>
                     <span class="mut">{{ \App\Support\Money::tnd($item->product->price_millimes) }} l'unité</span>
                 </div>
-                <div class="row" style="gap:18px">
-                    <form method="POST" action="{{ route('cart.update', $item) }}" style="display:contents">
+                <div class="row" style="gap:18px;align-items:center;">
+                    <form method="POST" action="{{ route('cart.update', $item) }}" class="cart-update-form" style="display:inline-flex;align-items:center;">
                         @csrf @method('PATCH')
-                        <div class="qty" data-qty data-price="{{ $item->product->price_millimes }}">
-                            <button type="button" data-step="-" aria-label="Retirer">−</button>
-                            <output aria-live="polite">{{ $item->quantity }}</output>
-                            <button type="button" data-step="+" aria-label="Ajouter">+</button>
+                        <div class="qty glow" style="display:inline-flex;align-items:center;">
+                            <button type="button" class="btn-cart-minus" aria-label="Diminuer la quantité">−</button>
+                            <input type="number" name="quantity" value="{{ $item->quantity }}" min="0" max="20" class="cart-qty-val" style="width:36px;text-align:center;border:none;background:transparent;font-weight:700;font-size:15px;color:inherit;" readonly>
+                            <button type="button" class="btn-cart-plus" aria-label="Augmenter la quantité">+</button>
                         </div>
                     </form>
                     <strong data-line-total style="min-width:96px;text-align:right">{{ \App\Support\Money::tnd($item->line_total) }}</strong>
-                    <form method="POST" action="{{ route('cart.remove', $item) }}">
+                    <form method="POST" action="{{ route('cart.remove', $item) }}" class="cart-remove-form">
                         @csrf @method('DELETE')
-                        <button type="submit" class="btn ghost sm" aria-label="Supprimer">🗑</button>
+                        <button type="submit" class="btn ghost sm" aria-label="Supprimer" onclick="return confirm('Retirer cet article du panier ?')">🗑</button>
                     </form>
                 </div>
             </div>

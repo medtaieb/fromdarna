@@ -36,6 +36,6 @@ class CartItem extends Model
     /** Montant total de la ligne en millimes */
     public function getLineTotalAttribute(): int
     {
-        return $this->product->price_millimes * $this->quantity;
+        return $this->product ? ($this->product->price_millimes * $this->quantity) : 0;
     }
 }

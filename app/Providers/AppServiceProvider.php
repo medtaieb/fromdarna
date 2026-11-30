@@ -25,5 +25,15 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Blade::directive('tnd', function ($expression) {
             return "<?php echo e(\\App\\Support\\Money::tnd((int) ($expression))); ?>";
         });
+
+        \Illuminate\Support\Facades\View::composer('layouts.site', function ($view) {
+            $cartCount = 0;
+            try {
+                if (request()->hasSession()) {
+                    $cartCount = (int) \App\Models\CartItem::where('session_id', request()->session()->getId())->sum('quantity');
+                }
+            } catch (\Throwable $e) {}
+            $view->with('globalCartCount', $cartCount);
+        });
     }
 }

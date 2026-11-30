@@ -12,14 +12,14 @@
             <li><a href="{{ route('orders.index') }}">Mes commandes</a></li>
             <li><a href="{{ route('account') }}">Compte</a></li>
         </ul>
-        <a class="btn" href="{{ route('cart') }}">Panier</a>
+        <a class="btn glow" href="{{ route('cart') }}">🛒 Panier @if(!empty($globalCartCount) && $globalCartCount > 0)<span class="badge-count" style="display:inline-block;background:var(--rust);color:#fff;border-radius:99px;padding:1px 7px;font-size:12px;margin-left:6px;font-weight:700;">{{ $globalCartCount }}</span>@endif</a>
     </div>
 </nav>
 
 <main class="wrap stack site-main">@yield('content')</main>
 
 <div class="tabbar" role="navigation" aria-label="Navigation">
-    @foreach ([['feed', '🍲', 'Restaurants'], ['cart', '🛒', 'Panier'], ['orders.index', '🧾', 'Commandes'], ['account', '👤', 'Compte']] as $t)
+    @foreach ([['feed', '🍲', 'Restaurants'], ['cart', '🛒', 'Panier' . (!empty($globalCartCount) && $globalCartCount > 0 ? " ($globalCartCount)" : '')], ['orders.index', '🧾', 'Commandes'], ['account', '👤', 'Compte']] as $t)
         <a href="{{ route($t[0]) }}" class="{{ request()->routeIs($t[0]) ? 'on' : '' }}"><span>{{ $t[1] }}</span>{{ $t[2] }}</a>
     @endforeach
 </div>

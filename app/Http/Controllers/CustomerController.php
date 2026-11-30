@@ -47,7 +47,7 @@ class CustomerController extends Controller
         return view('customer.feed', compact('stores', 'category', 'zones', 'zoneSlug', 'activeZone'));
     }
 
-    public function store($id)
+    public function store(Request $request, $id)
     {
         $store = \App\Models\Store::with('categories.products.options')->find($id) 
             ?? \App\Models\Store::with('categories.products.options')->first();
@@ -56,7 +56,14 @@ class CustomerController extends Controller
             return redirect()->route('feed')->with('info', 'Aucun établissement disponible pour le moment.');
         }
 
-        return view('customer.store', compact('store'));
+        $cartItems = \App\Models\CartItem::with('product')
+            ->where('session_id', $request->session()->getId())
+            ->get();
+        $cartCount = (int) $cartItems->sum('quantity');
+        $cartTotal = (int) $cartItems->sum('line_total');
+        $cartItemQuantities = $cartItems->pluck('quantity', 'product_id')->toArray();
+
+        return view('customer.store', compact('store', 'cartCount', 'cartTotal', 'cartItemQuantities'));
     }
     public function cart() { return view('customer.cart'); }
     public function track() { return view('customer.track'); }

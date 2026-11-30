@@ -10,6 +10,10 @@
 </x-title>
 
 <x-card>
+    @if(session('success'))<div class="flash ok" role="alert" style="margin-bottom:16px;">{{ session('success') }}</div>@endif
+    @if(session('info'))<div class="flash info" role="alert" style="margin-bottom:16px;">{{ session('info') }}</div>@endif
+    @if(session('warning'))<div class="flash warn" role="alert" style="margin-bottom:16px;">{{ session('warning') }}</div>@endif
+
     @forelse ($store->categories as $category)
         <h2>{{ $category->name }}</h2>
         @foreach ($category->products as $item)
@@ -39,11 +43,18 @@
                     @endif
                 </div>
                 @if ($item->is_available && $store->is_open)
-                    <div class="qty glow" data-qty data-price="{{ $item->price_millimes }}">
-                        <button type="button" data-step="-" aria-label="Retirer {{ $item->name }}">−</button>
-                        <output aria-live="polite">0</output>
-                        <button type="button" data-step="+" aria-label="Ajouter {{ $item->name }}">+</button>
-                    </div>
+                    <form method="POST" action="{{ route('cart.add') }}" class="add-to-cart-form" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;">
+                        @csrf
+                        <input type="hidden" name="product_id" value="{{ $item->id }}">
+                        <div class="qty glow" style="display:inline-flex;align-items:center;">
+                            <button type="button" class="btn-step-minus" aria-label="Diminuer la quantité">−</button>
+                            <input type="number" name="quantity" value="1" min="1" max="20" class="qty-input" style="width:36px;text-align:center;border:none;background:transparent;font-weight:700;font-size:15px;color:inherit;" readonly>
+                            <button type="button" class="btn-step-plus" aria-label="Augmenter la quantité">+</button>
+                        </div>
+                        <button type="submit" class="btn olive sm glow btn-add-cart" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;">
+                            <span class="btn-label">＋ Commander</span>
+                        </button>
+                    </form>
                 @else
                     <x-badge type="x">Indisponible</x-badge>
                 @endif
@@ -54,8 +65,8 @@
     @endforelse
 </x-card>
 
-<a class="cbar glow grad-animate" href="{{ route('cart') }}">
-    <span><span data-count>0</span> article(s)</span>
-    <span>Voir le panier · <span data-total>0,000 TND</span></span>
+<a class="cbar glow grad-animate" id="cbar" href="{{ route('cart') }}" style="{{ ($cartCount ?? 0) > 0 ? 'display:flex;' : 'display:none;' }}">
+    <span>🛒 <span data-count>{{ $cartCount ?? 0 }}</span> article(s)</span>
+    <span>Voir le panier · <span data-total>{{ \App\Support\Money::tnd($cartTotal ?? 0) }}</span> →</span>
 </a>
 @endsection

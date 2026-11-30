@@ -35,22 +35,40 @@ class OrderController extends Controller
      */
     public function addToCart(Request $request)
     {
-        $product = Product::findOrFail($request->input('product_id'));
+        $product = Product::with('category.store')->findOrFail($request->input('product_id'));
+
+        // Si le panier contient déjà des articles d'un autre restaurant, vider l'ancien pour éviter les conflits
+        $existingDiffStore = CartItem::where('session_id', $request->session()->getId())
+            ->whereHas('product.category', function ($q) use ($product) {
+                $q->where('store_id', '!=', $product->category->store_id);
+            })->exists();
+
+        if ($existingDiffStore) {
+            CartItem::where('session_id', $request->session()->getId())->delete();
+        }
 
         $cartItem = CartItem::firstOrNew([
             'session_id' => $request->session()->getId(),
             'product_id' => $product->id,
         ]);
 
-        $cartItem->user_id  = Auth::id();
-        $cartItem->quantity = ($cartItem->quantity ?? 0) + (int) $request->input('quantity', 1);
+        $cartItem->user_id = Auth::id();
+        $qty = (int) $request->input('quantity', 1);
+        if ($qty < 1) $qty = 1;
+
+        $cartItem->quantity = ($cartItem->quantity ?? 0) + $qty;
         $cartItem->save();
 
-        if ($request->wantsJson()) {
+        if ($request->wantsJson() || $request->ajax()) {
+            $count = $this->cartCount($request);
+            $total = $this->cartTotal($request);
             return response()->json([
-                'success'   => true,
-                'cart_count' => $this->cartCount($request),
-                'cart_total' => $this->cartTotal($request),
+                'success'              => true,
+                'message'              => "« {$product->name} » ajouté au panier.",
+                'cart_count'           => $count,
+                'cart_total'           => $total,
+                'cart_total_formatted' => \App\Support\Money::tnd($total),
+                'item_quantity'        => $cartItem->quantity,
             ]);
         }
 
@@ -70,11 +88,18 @@ class OrderController extends Controller
             $cartItem->update(['quantity' => $qty]);
         }
 
-        if ($request->wantsJson()) {
+        if ($request->wantsJson() || $request->ajax()) {
+            $count = $this->cartCount($request);
+            $total = $this->cartTotal($request);
+            $lineTotal = $qty > 0 && $cartItem->product ? ($cartItem->product->price_millimes * $qty) : 0;
             return response()->json([
-                'success'    => true,
-                'cart_count' => $this->cartCount($request),
-                'cart_total' => $this->cartTotal($request),
+                'success'              => true,
+                'cart_count'           => $count,
+                'cart_total'           => $total,
+                'cart_total_formatted' => \App\Support\Money::tnd($total),
+                'line_total'           => $lineTotal,
+                'line_total_formatted' => \App\Support\Money::tnd($lineTotal),
+                'item_deleted'         => $qty <= 0,
             ]);
         }
 
@@ -88,8 +113,15 @@ class OrderController extends Controller
     {
         $cartItem->delete();
 
-        if ($request->wantsJson()) {
-            return response()->json(['success' => true]);
+        if ($request->wantsJson() || $request->ajax()) {
+            $count = $this->cartCount($request);
+            $total = $this->cartTotal($request);
+            return response()->json([
+                'success'              => true,
+                'cart_count'           => $count,
+                'cart_total'           => $total,
+                'cart_total_formatted' => \App\Support\Money::tnd($total),
+            ]);
         }
 
         return back()->with('info', 'Article retiré du panier.');
