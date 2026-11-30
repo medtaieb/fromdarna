@@ -829,7 +829,7 @@ class OpsController extends Controller
             'is_available' => 'nullable|boolean',
         ]);
 
-        $priceMillimes = (int) round($validated['price_tnd'] * 1000);
+        $priceMillimes = Money::parseToMillimes($validated['price_tnd']);
         $sort = Product::where('category_id', $validated['category_id'])->count() + 1;
 
         Product::create([
@@ -841,7 +841,7 @@ class OpsController extends Controller
             'sort_order' => $sort,
         ]);
 
-        return back()->with('success', "Plat « {$validated['name']} » ajouté avec succès au menu (" . number_format($validated['price_tnd'], 3, ',', ' ') . " TND).");
+        return back()->with('success', "Plat « {$validated['name']} » ajouté avec succès au menu (" . Money::tnd($priceMillimes) . ").");
     }
 
     /**
@@ -857,7 +857,7 @@ class OpsController extends Controller
             'is_available' => 'nullable|boolean',
         ]);
 
-        $priceMillimes = (int) round($validated['price_tnd'] * 1000);
+        $priceMillimes = Money::parseToMillimes($validated['price_tnd']);
 
         $product->update([
             'name' => $validated['name'],
@@ -867,7 +867,7 @@ class OpsController extends Controller
             'is_available' => $request->boolean('is_available'),
         ]);
 
-        return back()->with('success', "Plat « {$product->name} » mis à jour avec succès.");
+        return back()->with('success', "Plat « {$product->name} » mis à jour avec succès (" . Money::tnd($priceMillimes) . ").");
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
+use App\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -421,7 +422,7 @@ class PartnerController extends Controller
         // Vérifier que la catégorie appartient bien à ce restaurant
         $category = Category::where('store_id', $store->id)->findOrFail($validated['category_id']);
 
-        $priceMillimes = (int) round(((float)$validated['price_tnd']) * 1000);
+        $priceMillimes = Money::parseToMillimes($validated['price_tnd']);
         $sort = Product::where('category_id', $category->id)->count() + 1;
 
         Product::create([
@@ -433,7 +434,7 @@ class PartnerController extends Controller
             'sort_order'     => $sort,
         ]);
 
-        return back()->with('success', "Plat « {$validated['name']} » ajouté avec succès (" . number_format($validated['price_tnd'], 3, ',', ' ') . " TND) !");
+        return back()->with('success', "Plat « {$validated['name']} » ajouté avec succès (" . Money::tnd($priceMillimes) . ") !");
     }
 
     /**
@@ -454,7 +455,7 @@ class PartnerController extends Controller
             'is_available' => 'nullable|boolean',
         ]);
 
-        $priceMillimes = (int) round(((float)$validated['price_tnd']) * 1000);
+        $priceMillimes = Money::parseToMillimes($validated['price_tnd']);
 
         $product->update([
             'category_id'    => $validated['category_id'],
@@ -464,7 +465,7 @@ class PartnerController extends Controller
             'is_available'   => $request->boolean('is_available', true),
         ]);
 
-        return back()->with('success', "Plat « {$product->name} » mis à jour avec succès.");
+        return back()->with('success', "Plat « {$product->name} » mis à jour avec succès (" . Money::tnd($priceMillimes) . ").");
     }
 
     /**
