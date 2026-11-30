@@ -175,8 +175,8 @@ button.btn{border:0;font:700 15px "DM Sans",sans-serif;cursor:pointer}
 .auth-art{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:48px;text-align:center;color:#FFF4D2;background:radial-gradient(600px 400px at 70% 20%,rgba(196,19,23,.2),transparent 60%),linear-gradient(150deg,#363C14,#1D1916)}
 .auth-art .logo{width:220px;height:220px;box-shadow:0 24px 60px rgba(0,0,0,.45),0 0 0 8px rgba(255,244,210,.12)}
 .auth-art h1{font-size:34px;max-width:11em}.auth-art p{color:#E8D6B4;max-width:24em;margin:0}
-.auth-form{display:flex;align-items:center;justify-content:center;padding:32px}
-.auth-form form{width:380px;max-width:100%;display:flex;flex-direction:column;gap:16px}
+.auth-form{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;width:100%}
+.auth-form form, .auth-form .auth-box{width:380px;max-width:100%;display:flex;flex-direction:column;gap:16px}
 .otp{display:flex;gap:10px}.app .otp input{text-align:center;font:800 24px Fraunces,serif;padding:0;min-width:0}
 
 @media(max-width:1000px){.cols{grid-template-columns:1fr}}

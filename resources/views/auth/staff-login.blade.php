@@ -100,31 +100,32 @@
         </div>
     </form>
 @else
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+<div class="auth-box" style="width:380px;max-width:100%;display:flex;flex-direction:column;gap:14px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
         <h1 style="font-size:1.5rem;margin:0;">Portail Professionnel</h1>
         <span class="bd x" style="font-size:12px;font-weight:700">Accès Équipe</span>
     </div>
 
     @if(session('success'))
-        <div class="al g" role="alert" style="padding:10px 14px;font-size:13.5px;margin-bottom:12px">
+        <div class="al g" role="alert" style="padding:10px 14px;font-size:13.5px;">
             <span>✓ {{ session('success') }}</span>
         </div>
     @endif
 
     @if(session('warning'))
-        <div class="al" role="alert" style="padding:10px 14px;font-size:13.5px;margin-bottom:12px">
+        <div class="al" role="alert" style="padding:10px 14px;font-size:13.5px;">
             <span>{{ session('warning') }}</span>
         </div>
     @endif
 
     @if(session('error'))
-        <div class="al r" role="alert" style="padding:10px 14px;font-size:13.5px;margin-bottom:12px">
+        <div class="al r" role="alert" style="padding:10px 14px;font-size:13.5px;">
             <span>{{ session('error') }}</span>
         </div>
     @endif
 
     {{-- Onglets de sélection du rôle --}}
-    <div style="display:flex;gap:8px;margin-bottom:16px;">
+    <div style="display:flex;gap:8px;margin-bottom:8px;">
         <button type="button" id="tabCourier" style="flex:1;padding:10px;border:none;background:var(--olive);color:#fff;border-radius:10px;font-weight:700;font-size:13.5px;cursor:pointer;transition:all .2s;">
             🛵 Espace Livreur
         </button>
@@ -135,19 +136,19 @@
 
     {{-- 1. Formulaire Connexion Livreur (Par Téléphone) --}}
     <div id="formCourier" style="display:block;">
-        <form method="POST" action="{{ route('staff.courier.login') }}">
+        <form method="POST" action="{{ route('staff.courier.login') }}" style="width:100%;display:flex;flex-direction:column;gap:12px;">
             @csrf
-            <p class="mut" style="font-size:13.5px;line-height:1.5;margin-bottom:12px">
+            <p class="mut" style="font-size:13.5px;line-height:1.5;margin:0">
                 Saisissez votre numéro de mobile. L'accès est activé dès acceptation de votre dossier par l'administrateur.
             </p>
 
             @error('phone')
-                <div class="al r" role="alert" style="padding:10px 14px;font-size:13px;margin-bottom:12px">
+                <div class="al r" role="alert" style="padding:8px 12px;font-size:13px;">
                     <span>{{ $message }}</span>
                 </div>
             @enderror
 
-            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px">
+            <div style="display:flex;flex-direction:column;gap:5px">
                 <label for="courierPhone" style="font-weight:700;font-size:13.5px;color:var(--tx)">Numéro de téléphone mobile *</label>
                 <input 
                     id="courierPhone"
@@ -164,8 +165,8 @@
                 Accéder à mon espace livreur 🛵
             </button>
 
-            <div style="margin-top:14px;padding:12px;background:#F9F7F3;border-radius:8px;font-size:12.5px;color:var(--tx);line-height:1.5">
-                💡 <b>Nouveau livreur ?</b> Vous devez d'abord envoyer votre candidature. Dès que l'administrateur l'accepte, votre espace sera actif.<br>
+            <div style="margin-top:4px;padding:10px 12px;background:#F9F7F3;border-radius:8px;font-size:12.5px;color:var(--tx);line-height:1.5">
+                💡 <b>Nouveau livreur ?</b> Envoyez d'abord votre candidature.<br>
                 <a href="{{ route('courier.apply') }}" style="color:var(--rust);font-weight:700;display:inline-block;margin-top:4px">
                     ➔ Postuler via « Devenir livreur »
                 </a>
@@ -175,19 +176,19 @@
 
     {{-- 2. Formulaire Connexion Restaurant & Admin (Email + Mot de passe) --}}
     <div id="formStaff" style="display:none;">
-        <form method="POST" action="{{ route('staff.attempt') }}" id="staffForm">
+        <form method="POST" action="{{ route('staff.attempt') }}" id="staffForm" style="width:100%;display:flex;flex-direction:column;gap:12px;">
             @csrf
-            <p class="mut" style="font-size:13.5px;line-height:1.5;margin-bottom:12px">
+            <p class="mut" style="font-size:13.5px;line-height:1.5;margin:0">
                 Espace réservé aux gérants de restaurants partenaires et aux administrateurs de FromDarna.
             </p>
 
             @error('email')
-                <div class="al r" role="alert" style="padding:10px 14px;font-size:13px;margin-bottom:12px">
+                <div class="al r" role="alert" style="padding:8px 12px;font-size:13px;">
                     <span>{{ $message }}</span>
                 </div>
             @enderror
 
-            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px">
+            <div style="display:flex;flex-direction:column;gap:5px">
                 <label for="staffEmail" style="font-weight:700;font-size:13.5px;color:var(--tx)">Email professionnel</label>
                 <input 
                     id="staffEmail"
@@ -199,7 +200,7 @@
                 >
             </div>
 
-            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px">
+            <div style="display:flex;flex-direction:column;gap:5px">
                 <label for="staffPassword" style="font-weight:700;font-size:13.5px;color:var(--tx)">Mot de passe</label>
                 <input 
                     id="staffPassword"
@@ -216,7 +217,7 @@
         </form>
     </div>
 
-    <div style="border-top:1px solid var(--line);padding-top:14px;margin-top:16px;display:flex;flex-direction:column;gap:8px;text-align:center">
+    <div style="border-top:1px solid var(--line);padding-top:14px;margin-top:8px;display:flex;flex-direction:column;gap:8px;text-align:center">
         <a class="mut" href="{{ route('login') }}" style="font-size:13px;color:var(--rust);font-weight:600;text-decoration:none">
             👤 Vous êtes client ? <u>Accéder à l'espace commande</u>
         </a>
@@ -224,6 +225,7 @@
             ← Retour à l’accueil
         </a>
     </div>
+</div>
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
