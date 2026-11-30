@@ -12,11 +12,10 @@ use Illuminate\Support\Facades\Route;
 // ── Public ───────────────────────────────────────────────
 Route::get('/', HomeController::class)->name('home');
 
-// ── Authentification ─────────────────────────────────────
+// ── Authentification Client ─────────────────────────────────
 Route::get('/connexion', [AuthController::class, 'showLoginForm'])->name('login');
-Route::post('/connexion', [AuthController::class, 'sendOtp'])->name('otp.send');
-Route::get('/connexion/code', [AuthController::class, 'showVerifyForm'])->name('otp.verify');
-Route::post('/connexion/code', [AuthController::class, 'checkOtp'])->name('otp.check');
+Route::post('/connexion', [AuthController::class, 'customerLogin'])->name('login.submit');
+Route::post('/connexion/otp', [AuthController::class, 'customerLogin'])->name('otp.send');
 
 Route::get('/equipe/connexion', [AuthController::class, 'showStaffLoginForm'])->name('staff.login');
 Route::post('/equipe/connexion', [AuthController::class, 'staffAttempt'])->name('staff.attempt');

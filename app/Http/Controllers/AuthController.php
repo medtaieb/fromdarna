@@ -24,19 +24,21 @@ class AuthController extends Controller
     }
 
     /**
-     * Envoi du code SMS OTP réel via la passerelle SMS
+     * Connexion / Inscription directe Client par téléphone et nom (sans code SMS)
      */
-    public function sendOtp(Request $request, SmsManager $sms)
+    public function customerLogin(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
+            'name'  => ['required', 'string', 'max:100'],
             'phone' => ['required', 'string', 'min:8', 'max:20'],
         ], [
+            'name.required'  => 'Veuillez indiquer votre nom et prénom.',
             'phone.required' => 'Veuillez saisir votre numéro de téléphone.',
-            'phone.min' => 'Le numéro de téléphone doit comporter au moins 8 chiffres.',
+            'phone.min'      => 'Le numéro de téléphone doit comporter au moins 8 chiffres.',
         ]);
 
         // Nettoyage et normalisation du numéro au format international tunisien (+216XXXXXXXX)
-        $cleanDigits = preg_replace('/\D/', '', $request->input('phone'));
+        $cleanDigits = preg_replace('/\D/', '', $validated['phone']);
 
         if (Str::startsWith($cleanDigits, '216')) {
             $rawPhone = '+' . $cleanDigits;
@@ -51,46 +53,41 @@ class AuthController extends Controller
             ])->withInput();
         }
 
-        // Protection anti SMS-pumping (limite par heure)
-        if ($sms->isTooManyAttempts($rawPhone)) {
-            return back()->withErrors([
-                'phone' => 'Trop de codes demandés pour ce numéro. Veuillez patienter avant de faire une nouvelle demande.'
-            ])->withInput();
+        // Recherche ou création du compte client
+        $user = User::where('phone', $rawPhone)->first();
+
+        if ($user) {
+            if ($user->status === 'suspended') {
+                return back()->withErrors([
+                    'phone' => 'Ce compte a été suspendu par l\'administration FromDarna.'
+                ])->withInput();
+            }
+
+            // Mettre à jour le nom si renseigné
+            if (!empty($validated['name']) && $user->name !== $validated['name']) {
+                $user->update(['name' => $validated['name']]);
+            }
+        } else {
+            $user = User::create([
+                'name'   => $validated['name'],
+                'phone'  => $rawPhone,
+                'role'   => 'customer',
+                'status' => 'active',
+            ]);
         }
 
-        // Génération du code OTP
-        $otp = $sms->generateOtp();
+        Auth::login($user, true);
+        $request->session()->regenerate();
 
-        // Enregistrement / mise à jour de l'utilisateur
-        $user = User::firstOrCreate(
-            ['phone' => $rawPhone],
-            [
-                'name' => 'Client ' . substr($rawPhone, -4),
-                'role' => 'customer',
-                'status' => 'active',
-            ]
-        );
+        return redirect()->intended(route('feed'))->with('success', "Bienvenue {$user->name} ! Connexion réussie.");
+    }
 
-        $ttlMinutes = config('sms.otp.ttl_minutes', 10);
-
-        $user->update([
-            'otp_code' => $otp,
-            'otp_expires_at' => now()->addMinutes($ttlMinutes),
-        ]);
-
-        // Envoi réel du SMS
-        $sent = $sms->sendOtp($rawPhone, $otp);
-        $sms->recordAttempt($rawPhone);
-
-        // Mémorisation du numéro et réinitialisation des tentatives de saisie
-        session([
-            'auth_phone' => $rawPhone,
-            'otp_verify_attempts' => 0,
-        ]);
-
-        $notice = "Un code de vérification vous a été envoyé par SMS au {$rawPhone}.";
-
-        return redirect()->route('otp.verify')->with('info', $notice);
+    /**
+     * Rétrocompatibilité sendOtp
+     */
+    public function sendOtp(Request $request)
+    {
+        return $this->customerLogin($request);
     }
 
     /**
