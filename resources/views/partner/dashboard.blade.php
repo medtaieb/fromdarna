@@ -179,33 +179,32 @@
                 </div>
             @endif
 
-            <div class="order-actions-bar">
-                {{-- Bouton d'acceptation directe 15 min --}}
-                <form method="POST" action="{{ route('partner.orders.accept', $order) }}" style="display:inline">
+            <div class="order-actions-bar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                {{-- Formulaire de confirmation directe avec choix délai et livreur --}}
+                <form method="POST" action="{{ route('partner.orders.accept', $order) }}" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap">
                     @csrf
-                    <input type="hidden" name="prep_minutes" value="15">
-                    <button class="btn olive glow" type="submit">
-                        ✓ Accepter (15 min)
-                    </button>
-                </form>
-
-                {{-- Choix d'un autre délai --}}
-                <form method="POST" action="{{ route('partner.orders.accept', $order) }}" style="display:inline-flex;gap:6px">
-                    @csrf
-                    <select name="prep_minutes" class="f" style="padding:4px 8px;font-size:13px;border-radius:8px">
-                        <option value="10">10 min</option>
-                        <option value="20">20 min</option>
-                        <option value="25">25 min</option>
-                        <option value="35">35 min</option>
-                        <option value="45">45 min</option>
+                    <select name="prep_minutes" class="f" style="padding:6px 8px;font-size:13px;border-radius:8px">
+                        <option value="15" selected>⏱️ 15 min</option>
+                        <option value="20">⏱️ 20 min</option>
+                        <option value="25">⏱️ 25 min</option>
+                        <option value="35">⏱️ 35 min</option>
+                        <option value="45">⏱️ 45 min</option>
                     </select>
-                    <button class="btn ghost sm" type="submit">Accepter avec ce délai</button>
+                    <select name="courier_id" class="f" style="padding:6px 8px;font-size:13px;border-radius:8px">
+                        <option value="">🛵 Livreur (facultatif)</option>
+                        @foreach($activeCouriers as $cr)
+                            <option value="{{ $cr->id }}">{{ $cr->name }} ({{ $cr->phone }})</option>
+                        @endforeach
+                    </select>
+                    <button class="btn olive" type="submit" style="font-weight:700">
+                        ✓ Confirmer la commande
+                    </button>
                 </form>
 
                 {{-- Formulaire de refus avec motif --}}
                 <form method="POST" action="{{ route('partner.orders.reject', $order) }}" style="display:inline-flex;gap:6px;margin-left:auto">
                     @csrf
-                    <select name="reason" class="f" style="padding:4px 8px;font-size:12px;border-radius:8px" required>
+                    <select name="reason" class="f" style="padding:6px 8px;font-size:12px;border-radius:8px" required>
                         <option value="Produit en rupture de stock">Produit en rupture</option>
                         <option value="Cuisine surchargée">Cuisine surchargée</option>
                         <option value="Fermeture exceptionnelle">Fermeture exceptionnelle</option>
@@ -260,11 +259,27 @@
                     </div>
                 @endif
 
-                <div class="order-actions-bar">
-                    <form method="POST" action="{{ route('partner.orders.ready', $ord) }}" style="display:inline;width:100%">
+                <div class="order-actions-bar" style="display:flex;flex-direction:column;gap:8px">
+                    <form method="POST" action="{{ route('partner.orders.ready', $ord) }}" style="width:100%">
                         @csrf
-                        <button class="btn olive block glow" type="submit">
-                            🔔 Marquer comme prête pour le coursier
+                        <button class="btn ghost sm block" type="submit">
+                            🔔 Marquer comme prête au comptoir
+                        </button>
+                    </form>
+
+                    {{-- Sortir pour livraison avec assignation du livreur --}}
+                    <form method="POST" action="{{ route('partner.orders.dispatch', $ord) }}" style="display:flex;gap:6px;align-items:center;background:#F9F8F5;padding:8px;border-radius:8px;border:1px solid var(--line);width:100%">
+                        @csrf
+                        <select name="courier_id" class="f" required style="flex:1;padding:6px 8px;font-size:12.5px;font-weight:600">
+                            <option value="">-- Choisir livreur --</option>
+                            @foreach($activeCouriers as $cr)
+                                <option value="{{ $cr->id }}" {{ $ord->courier_id == $cr->id ? 'selected' : '' }}>
+                                    🛵 {{ $cr->name }} ({{ $cr->phone }})
+                                </option>
+                            @endforeach
+                        </select>
+                        <button class="btn olive sm" type="submit" style="white-space:nowrap;font-weight:700">
+                            🛵 Sortir pour livraison
                         </button>
                     </form>
                 </div>
@@ -278,7 +293,7 @@
     <x-card>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
             <h2>📦 Prêtes au comptoir ({{ $readyOrders->count() }})</h2>
-            <span class="mut" style="font-size:12px">En attente coursier</span>
+            <span class="mut" style="font-size:12px">À confier au coursier</span>
         </div>
 
         @forelse($readyOrders as $ord)
@@ -299,10 +314,21 @@
                     @endforeach
                 </div>
 
-                <div style="background:var(--bg2);padding:8px 12px;border-radius:10px;font-size:12.5px;margin-bottom:8px">
-                    🛵 <strong>Coursier :</strong> {{ $ord->courier->name ?? 'En cours d’attribution' }}
-                    @if($ord->courier?->phone) · <a href="tel:{{ $ord->courier->phone }}">{{ $ord->courier->phone }}</a>@endif
-                </div>
+                {{-- Remettre au coursier et expédier au client --}}
+                <form method="POST" action="{{ route('partner.orders.dispatch', $ord) }}" style="display:flex;gap:6px;align-items:center;background:#F9F8F5;padding:8px;border-radius:8px;border:1px solid var(--line);margin-bottom:8px">
+                    @csrf
+                    <select name="courier_id" class="f" required style="flex:1;padding:6px 8px;font-size:12.5px;font-weight:600">
+                        <option value="">-- Choisir livreur --</option>
+                        @foreach($activeCouriers as $cr)
+                            <option value="{{ $cr->id }}" {{ $ord->courier_id == $cr->id ? 'selected' : '' }}>
+                                🛵 {{ $cr->name }} ({{ $cr->phone }})
+                            </option>
+                        @endforeach
+                    </select>
+                    <button class="btn olive sm" type="submit" style="white-space:nowrap;font-weight:700">
+                        🛵 Sortir pour livraison
+                    </button>
+                </form>
 
                 <a href="{{ route('partner.orders.show', $ord->id) }}" class="btn ghost sm block">
                     Détails de la commande
@@ -313,6 +339,45 @@
         @endforelse
     </x-card>
 </div>
+
+{{-- ── 3. COMMANDES EN COURS DE LIVRAISON VERS LE CLIENT ── --}}
+@if($inTransitOrders->isNotEmpty())
+    <x-card style="margin-top:16px;border-left:4px solid var(--olive);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <h2 style="color:var(--olive);margin:0">🛵 En cours de livraison vers le client ({{ $inTransitOrders->count() }})</h2>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(320px, 1fr));gap:14px">
+            @foreach($inTransitOrders as $ord)
+                <div class="order-card" style="margin:0;border-color:var(--olive);">
+                    <div class="order-card-header">
+                        <div>
+                            <strong>#{{ $ord->ref }}</strong>
+                            <div class="mut" style="font-size:12px">Client : <b>{{ $ord->user->name ?? 'Client' }}</b> ({{ $ord->delivery_phone }})</div>
+                            <div class="mut" style="font-size:11.5px">📍 {{ $ord->delivery_landmark }}, {{ $ord->delivery_city }}</div>
+                        </div>
+                        <x-badge type="g">En route</x-badge>
+                    </div>
+                    <div style="background:var(--bg2);padding:8px 10px;border-radius:8px;font-size:12.5px;margin:8px 0">
+                        🛵 <strong>Livreur :</strong> <b>{{ $ord->courier->name ?? 'Livreur' }}</b>
+                        @if($ord->courier?->phone) · <a href="tel:{{ $ord->courier->phone }}">{{ $ord->courier->phone }}</a>@endif
+                        <div class="mut" style="font-size:11px;margin-top:2px">Sortie pour livraison à {{ $ord->picked_up_at ? $ord->picked_up_at->format('H:i') : '' }}</div>
+                    </div>
+                    <div style="display:flex;gap:6px">
+                        <form method="POST" action="{{ route('partner.orders.deliver', $ord) }}" style="flex:1">
+                            @csrf
+                            <button class="btn olive sm block" type="submit">
+                                ✓ Marquer comme livrée
+                            </button>
+                        </form>
+                        <a href="{{ route('partner.orders.show', $ord->id) }}" class="btn ghost sm">
+                            Détails
+                        </a>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </x-card>
+@endif
 
 {{-- ── Audio Chime Web Audio API (Alerte sonore 100% autonome sans fichier externe) ── --}}
 <script>

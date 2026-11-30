@@ -59,6 +59,9 @@ Route::prefix('partenaire')->middleware(['auth', 'role:partner,ops,admin'])->gro
     Route::get('/commandes/{id}', [PartnerController::class, 'orderShow'])->name('partner.orders.show');
     Route::post('/commandes/{order}/accept', [PartnerController::class, 'acceptOrder'])->name('partner.orders.accept');
     Route::post('/commandes/{order}/ready', [PartnerController::class, 'readyOrder'])->name('partner.orders.ready');
+    Route::post('/commandes/{order}/assign-courier', [PartnerController::class, 'assignCourier'])->name('partner.orders.assign');
+    Route::post('/commandes/{order}/dispatch', [PartnerController::class, 'dispatchOrder'])->name('partner.orders.dispatch');
+    Route::post('/commandes/{order}/deliver', [PartnerController::class, 'deliverOrder'])->name('partner.orders.deliver');
     Route::post('/commandes/{order}/reject', [PartnerController::class, 'rejectOrder'])->name('partner.orders.reject');
     Route::get('/releves', [PartnerController::class, 'statements'])->name('partner.statements');
     Route::get('/api/live-orders', [PartnerController::class, 'liveOrders'])->name('partner.api.live');

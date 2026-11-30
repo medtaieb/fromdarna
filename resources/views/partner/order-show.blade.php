@@ -73,24 +73,35 @@
 
             @if($order->status === 'PLACED')
                 <div class="al" style="margin-bottom:12px">
-                    <span>🚨 <strong>Nouvelle commande :</strong> Répondez dans les 60 secondes pour garantir un service rapide.</span>
+                    <span>🚨 <strong>Nouvelle commande :</strong> Confirmez la commande et préparez les plats.</span>
                 </div>
 
                 {{-- Formulaire d'acceptation --}}
                 <form method="POST" action="{{ route('partner.orders.accept', $order) }}" class="stack" style="margin-bottom:18px">
                     @csrf
-                    <label class="f">
-                        Temps estimé de préparation
-                        <select name="prep_minutes">
-                            <option value="10">10 minutes (Rapide)</option>
-                            <option value="15" selected>15 minutes (Standard)</option>
-                            <option value="20">20 minutes</option>
-                            <option value="30">30 minutes (Mijotage)</option>
-                            <option value="45">45 minutes</option>
-                        </select>
-                    </label>
-                    <button class="btn olive block glow" type="submit">
-                        ✓ Accepter la commande
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                        <label class="f">
+                            Délai estimé
+                            <select name="prep_minutes">
+                                <option value="10">10 minutes</option>
+                                <option value="15" selected>15 minutes</option>
+                                <option value="20">20 minutes</option>
+                                <option value="30">30 minutes</option>
+                                <option value="45">45 minutes</option>
+                            </select>
+                        </label>
+                        <label class="f">
+                            Livreur (facultatif)
+                            <select name="courier_id">
+                                <option value="">-- Choisir plus tard --</option>
+                                @foreach($activeCouriers as $cr)
+                                    <option value="{{ $cr->id }}">{{ $cr->name }} ({{ $cr->phone }})</option>
+                                @endforeach
+                            </select>
+                        </label>
+                    </div>
+                    <button class="btn olive block" type="submit" style="padding:12px;font-weight:700">
+                        ✓ Confirmer la commande
                     </button>
                 </form>
 
@@ -120,28 +131,66 @@
                     </span>
                 </div>
 
-                <form method="POST" action="{{ route('partner.orders.ready', $order) }}">
+                {{-- Expédier avec le livreur choisi --}}
+                <form method="POST" action="{{ route('partner.orders.dispatch', $order) }}" class="stack" style="background:#F9F8F5;padding:12px;border-radius:10px;border:1px solid var(--line);">
                     @csrf
-                    <button class="btn olive block glow grad-animate" type="submit" style="padding:14px;font-size:15px">
-                        🔔 Les plats sont prêts (Alerter le coursier)
+                    <label class="f">
+                        <strong>Livreur qui prend en charge la livraison :</strong>
+                        <select name="courier_id" required style="padding:8px 10px;font-size:13.5px;font-weight:600">
+                            <option value="">-- Choisir le livreur --</option>
+                            @foreach($activeCouriers as $cr)
+                                <option value="{{ $cr->id }}" {{ $order->courier_id == $cr->id ? 'selected' : '' }}>
+                                    🛵 {{ $cr->name }} ({{ $cr->phone }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <button class="btn olive block" type="submit" style="padding:12px;font-weight:700">
+                        🛵 Remettre au livreur & Sortir pour livraison ➔
+                    </button>
+                </form>
+
+                <form method="POST" action="{{ route('partner.orders.ready', $order) }}" style="margin-top:10px">
+                    @csrf
+                    <button class="btn ghost block" type="submit">
+                        🔔 Marquer comme prête au comptoir (sans expédier)
                     </button>
                 </form>
 
             @elseif($order->status === 'READY')
                 <div class="al g" style="margin-bottom:12px">
-                    <span>✅ <strong>Plats prêts au comptoir.</strong> Le coursier est en route vers votre établissement.</span>
+                    <span>✅ <strong>Plats prêts au comptoir.</strong> Remettez la commande au livreur pour qu'il parte vers le client.</span>
                 </div>
-                @if($order->courier)
-                    <div style="background:var(--bg2);padding:10px 14px;border-radius:12px;font-size:13.5px">
-                        🛵 <strong>Livreur :</strong> {{ $order->courier->name }}<br>
-                        📞 <a href="tel:{{ $order->courier->phone }}">{{ $order->courier->phone }}</a>
-                    </div>
-                @endif
+
+                <form method="POST" action="{{ route('partner.orders.dispatch', $order) }}" class="stack" style="background:#F9F8F5;padding:12px;border-radius:10px;border:1px solid var(--line);">
+                    @csrf
+                    <label class="f">
+                        <strong>Livreur qui prend en charge la livraison :</strong>
+                        <select name="courier_id" required style="padding:8px 10px;font-size:13.5px;font-weight:600">
+                            <option value="">-- Choisir le livreur --</option>
+                            @foreach($activeCouriers as $cr)
+                                <option value="{{ $cr->id }}" {{ $order->courier_id == $cr->id ? 'selected' : '' }}>
+                                    🛵 {{ $cr->name }} ({{ $cr->phone }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <button class="btn olive block" type="submit" style="padding:12px;font-weight:700">
+                        🛵 Remettre au livreur & Sortir pour livraison ➔
+                    </button>
+                </form>
 
             @elseif($order->status === 'PICKED_UP')
                 <div class="al g" style="margin-bottom:12px">
-                    <span>🛵 <strong>Commande récupérée</strong> par {{ $order->courier->name ?? 'le livreur' }}. En route vers le client.</span>
+                    <span>🛵 <strong>Commande remise au livreur :</strong> {{ $order->courier->name ?? 'le livreur' }} ({{ $order->courier?->phone }}). En route vers le client.</span>
                 </div>
+
+                <form method="POST" action="{{ route('partner.orders.deliver', $order) }}" style="margin-top:10px">
+                    @csrf
+                    <button class="btn olive block" type="submit" style="padding:10px;font-weight:700">
+                        ✓ Confirmer commande livrée au client
+                    </button>
+                </form>
 
             @elseif($order->status === 'DELIVERED')
                 <div class="al g" style="margin-bottom:12px">

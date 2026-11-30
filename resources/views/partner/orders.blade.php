@@ -65,8 +65,19 @@
                                 @if($o->courier->phone)
                                     <div class="mut" style="font-size:11.5px"><a href="tel:{{ $o->courier->phone }}">📞 {{ $o->courier->phone }}</a></div>
                                 @endif
+                            @elseif(in_array($o->status, ['PLACED', 'ACCEPTED', 'READY']))
+                                <form method="POST" action="{{ route('partner.orders.dispatch', $o) }}" style="display:flex;gap:4px;align-items:center">
+                                    @csrf
+                                    <select name="courier_id" class="f" required style="padding:4px 6px;font-size:11.5px;max-width:130px">
+                                        <option value="">-- Choisir livreur --</option>
+                                        @foreach($activeCouriers as $cr)
+                                            <option value="{{ $cr->id }}">{{ $cr->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    <button class="btn olive sm" type="submit" style="padding:4px 8px;font-size:11px" title="Expédier au client">🛵 Sortir</button>
+                                </form>
                             @else
-                                <span class="mut" style="font-size:12px">En attente affectation</span>
+                                <span class="mut" style="font-size:12px">—</span>
                             @endif
                         </td>
                         <td style="padding:12px 6px">
