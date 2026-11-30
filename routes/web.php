@@ -19,6 +19,7 @@ Route::post('/connexion/otp', [AuthController::class, 'customerLogin'])->name('o
 
 Route::get('/equipe/connexion', [AuthController::class, 'showStaffLoginForm'])->name('staff.login');
 Route::post('/equipe/connexion', [AuthController::class, 'staffAttempt'])->name('staff.attempt');
+Route::post('/equipe/connexion-livreur', [AuthController::class, 'courierLogin'])->name('staff.courier.login');
 Route::post('/equipe/initialiser-admin', [AuthController::class, 'setupFirstAdmin'])->name('staff.setup.admin');
 Route::get('/equipe/verification', [AuthController::class, 'showMfaForm'])->name('staff.mfa');
 Route::post('/equipe/verification', [AuthController::class, 'checkMfa'])->name('staff.mfa.check');

@@ -7,22 +7,22 @@
 @if(session('application_submitted'))
     <div style="display:flex;flex-direction:column;gap:16px;text-align:center;padding:20px 0;">
         <div style="font-size:3.5rem;">🎉</div>
-        <h1 style="color:var(--olive);margin:0;">Candidature envoyée !</h1>
+        <h1 style="color:var(--olive);margin:0;">Candidature enregistrée !</h1>
         <p style="font-size:15px;line-height:1.6;color:var(--tx);">
-            Merci <b>{{ session('applicant_name') }}</b> ! Votre dossier a été transmis à l'équipe administrative de <b>FromDarna</b>.
+            Merci <b>{{ session('applicant_name') }}</b> ! Votre demande pour devenir livreur a été transmise avec succès à l'administration de <b>FromDarna</b>.
         </p>
-        <div style="background:#F6F8F3;border:1px solid #D5E2CE;padding:16px;border-radius:12px;font-size:13.5px;color:var(--tx);text-align:left;line-height:1.5;">
-            <p style="margin:0 0 8px 0;font-weight:700;color:var(--olive);">📋 Prochaines étapes :</p>
+        <div style="background:#F6F8F3;border:1px solid #D5E2CE;padding:16px;border-radius:12px;font-size:13.5px;color:var(--tx);text-align:left;line-height:1.6;">
+            <p style="margin:0 0 8px 0;font-weight:700;color:var(--olive);">📋 Processus d'activation :</p>
             <ol style="margin:0;padding-left:18px;">
-                <li>Notre équipe opérationnelle vérifie votre pièce d'identité (CIN) et vos coordonnées.</li>
-                <li>Dès confirmation par l'administrateur, votre compte sera activé.</li>
-                <li>Vous pourrez alors vous connecter sur votre espace livreur avec votre email et votre mot de passe pour commencer à livrer.</li>
+                <li>L'administrateur examine votre dossier (CIN, zone, véhicule).</li>
+                <li><b>Votre compte n'est pas encore actif :</b> il sera créé et validé dès que l'administrateur accepte votre demande.</li>
+                <li><b>Aucun mot de passe nécessaire :</b> dès acceptation par l'admin, vous aurez votre propre espace livreur accessible directement avec votre numéro de téléphone.</li>
             </ol>
         </div>
 
         <div style="display:flex;gap:12px;justify-content:center;margin-top:10px;">
             <a class="btn sm" href="{{ route('home') }}">Retour à l'accueil</a>
-            <a class="btn ghost sm" href="{{ route('staff.login') }}">Espace Équipe</a>
+            <a class="btn ghost sm" href="{{ route('staff.login') }}">Espace Livreur</a>
         </div>
     </div>
 @else
@@ -34,7 +34,7 @@
         </div>
         
         <p class="mut" style="font-size:13.5px;line-height:1.5;margin-bottom:16px">
-            Remplissez ce formulaire pour rejoindre le réseau logistique FromDarna. L'administration validera votre inscription sous 24h.
+            Remplissez ce formulaire pour postuler. Dès que l'administrateur accepte votre dossier, votre espace livreur personnel sera activé.
         </p>
 
         @if ($errors->any())
@@ -117,50 +117,17 @@
                 </div>
             </div>
 
-            {{-- Identifiants de connexion future --}}
-            <div style="margin-top:6px;padding-top:10px;border-top:1px dashed #E5DCCF;">
-                <p style="margin:0 0 8px 0;font-size:12.5px;font-weight:700;color:var(--olive);">
-                    🔒 Vos identifiants pour l'application Livreur :
-                </p>
-                <div style="display:flex;flex-direction:column;gap:10px">
-                    <div style="display:flex;flex-direction:column;gap:4px">
-                        <label for="applyEmail" style="font-weight:700;font-size:13px;color:var(--tx)">Email personnel *</label>
-                        <input 
-                            id="applyEmail"
-                            type="email" 
-                            name="email" 
-                            value="{{ old('email') }}" 
-                            placeholder="livreur@exemple.tn" 
-                            required 
-                            autocomplete="email"
-                        >
-                    </div>
-
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-                        <div style="display:flex;flex-direction:column;gap:4px">
-                            <label for="applyPassword" style="font-weight:700;font-size:13px;color:var(--tx)">Mot de passe *</label>
-                            <input 
-                                id="applyPassword"
-                                type="password" 
-                                name="password" 
-                                placeholder="Au moins 6 car." 
-                                required 
-                                autocomplete="new-password"
-                            >
-                        </div>
-                        <div style="display:flex;flex-direction:column;gap:4px">
-                            <label for="applyPasswordConf" style="font-weight:700;font-size:13px;color:var(--tx)">Confirmer mot de passe *</label>
-                            <input 
-                                id="applyPasswordConf"
-                                type="password" 
-                                name="password_confirmation" 
-                                placeholder="Répéter mot de passe" 
-                                required 
-                                autocomplete="new-password"
-                            >
-                        </div>
-                    </div>
-                </div>
+            {{-- Email optionnel --}}
+            <div style="display:flex;flex-direction:column;gap:4px">
+                <label for="applyEmail" style="font-weight:700;font-size:13px;color:var(--tx)">Email (optionnel)</label>
+                <input 
+                    id="applyEmail"
+                    type="email" 
+                    name="email" 
+                    value="{{ old('email') }}" 
+                    placeholder="Ex: livreur@exemple.tn (facultatif)" 
+                    autocomplete="email"
+                >
             </div>
 
             {{-- Remarques --}}
@@ -181,7 +148,7 @@
         </div>
 
         <p class="mut" style="font-size:12.5px;text-align:center;margin-top:16px;line-height:1.5">
-            Déjà inscrit et validé ? <a href="{{ route('staff.login') }}" style="color:var(--rust);font-weight:700">Connexion équipe</a><br>
+            Déjà accepté par l'administrateur ? <a href="{{ route('staff.login') }}" style="color:var(--rust);font-weight:700">Accéder à mon espace livreur</a><br>
             <a href="{{ route('home') }}" style="display:inline-block;margin-top:6px;color:inherit">← Retour à l'accueil</a>
         </p>
     </form>

@@ -277,6 +277,54 @@ class AuthController extends Controller
     }
 
     /**
+     * Connexion directe Livreur par numéro de téléphone (sans mot de passe)
+     * Accessible uniquement si l'admin a accepté la demande
+     */
+    public function courierLogin(Request $request)
+    {
+        $validated = $request->validate([
+            'phone' => ['required', 'string', 'min:8', 'max:20'],
+        ], [
+            'phone.required' => 'Veuillez saisir votre numéro de téléphone.',
+        ]);
+
+        $rawPhone = preg_replace('/\s+/', '', $validated['phone']);
+        if (!str_starts_with($rawPhone, '+')) {
+            $rawPhone = '+216' . ltrim($rawPhone, '0');
+        }
+
+        // 1. Chercher si un compte livreur actif existe avec ce numéro
+        $courier = User::where('phone', $rawPhone)
+            ->where('role', 'courier')
+            ->first();
+
+        if ($courier) {
+            if ($courier->status !== 'active') {
+                return back()->withInput()->with('warning', "Votre compte livreur n'est pas encore actif. Veuillez patienter que l'administrateur valide votre accès.");
+            }
+
+            Auth::login($courier, true);
+            $request->session()->regenerate();
+
+            return redirect()->route('courier.dashboard')->with('success', "Bienvenue {$courier->name} ! Vous êtes connecté à votre espace livreur.");
+        }
+
+        // 2. Vérifier si une candidature existe pour ce numéro
+        $application = \App\Models\CourierApplication::where('phone', $rawPhone)->latest()->first();
+
+        if ($application) {
+            if ($application->status === 'pending') {
+                return back()->withInput()->with('warning', "⏳ Votre demande est en attente d'approbation par l'administrateur. Votre espace sera débloqué dès son acceptation.");
+            }
+            if ($application->status === 'rejected') {
+                return back()->withInput()->with('error', "Votre candidature n'a pas été retenue par l'administration (" . ($application->rejection_reason ?: 'Dossier non validé') . ").");
+            }
+        }
+
+        return back()->withInput()->with('error', "Aucune candidature de livreur trouvée pour ce numéro. Vous pouvez postuler en cliquant sur « Devenir livreur ».");
+    }
+
+    /**
      * Écran MFA pour les Ops
      */
     public function showMfaForm()

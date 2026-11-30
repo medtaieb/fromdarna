@@ -475,34 +475,53 @@ class OpsController extends Controller
      */
     public function approveCourierApplication(Request $request, CourierApplication $application)
     {
+        // 1. Récupérer ou créer l'utilisateur Livreur
+        $user = $application->user;
+        if (!$user) {
+            $user = User::where('phone', $application->phone)->first();
+        }
+
+        if (!$user) {
+            $digits = preg_replace('/\D/', '', $application->phone);
+            $user = User::create([
+                'name'     => $application->name,
+                'phone'    => $application->phone,
+                'email'    => $application->email ?: ("livreur_{$digits}@fromdarna.tn"),
+                'password' => null, // Pas de mot de passe requis pour le livreur
+                'role'     => 'courier',
+                'status'   => 'active',
+            ]);
+        } else {
+            $user->update([
+                'name'   => $application->name,
+                'role'   => 'courier',
+                'status' => 'active',
+            ]);
+        }
+
+        // 2. Mettre à jour la candidature
         $application->update([
-            'status' => 'approved',
+            'status'      => 'approved',
+            'user_id'     => $user->id,
             'reviewed_by' => auth()->id() ?? 1,
             'reviewed_at' => now(),
         ]);
 
-        if ($application->user) {
-            $application->user->update([
-                'status' => 'active',
-                'role' => 'courier',
-            ]);
+        // 3. Initialiser la géolocalisation du livreur dans sa zone
+        CourierLocation::firstOrCreate(
+            ['user_id' => $user->id],
+            [
+                'latitude'     => $application->zone?->latitude ?? 36.6175,
+                'longitude'    => $application->zone?->longitude ?? 10.4990,
+                'heading'      => 0,
+                'speed'        => 0,
+                'battery'      => 100,
+                'is_online'    => false,
+                'last_ping_at' => now(),
+            ]
+        );
 
-            // Initialiser la géolocalisation du livreur dans sa zone
-            CourierLocation::firstOrCreate(
-                ['user_id' => $application->user_id],
-                [
-                    'latitude' => $application->zone?->latitude ?? 36.6175,
-                    'longitude' => $application->zone?->longitude ?? 10.4990,
-                    'heading' => 0,
-                    'speed' => 0,
-                    'battery' => 100,
-                    'is_online' => false,
-                    'last_ping_at' => now(),
-                ]
-            );
-        }
-
-        return back()->with('success', "Candidature de {$application->name} validée avec succès ! Le livreur est désormais actif et peut se connecter.");
+        return back()->with('success', "Candidature de {$application->name} acceptée avec succès ! Le compte livreur est activé et son propre espace est désormais accessible.");
     }
 
     /**

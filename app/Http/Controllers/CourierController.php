@@ -318,49 +318,61 @@ class CourierController extends Controller
 
     /**
      * Traitement de la candidature livreur
+     * (Aucun compte utilisateur créé pour le moment ; attente de validation par l'Admin)
      */
     public function submitApply(Request $request)
     {
         $validated = $request->validate([
-            'name'                  => 'required|string|max:100',
-            'phone'                 => 'required|string|min:8|max:20|unique:users,phone',
-            'email'                 => 'required|email|max:100|unique:users,email',
-            'password'              => 'required|string|min:6|confirmed',
-            'zone_id'               => 'required|exists:zones,id',
-            'vehicle_type'          => 'required|in:scooter,moto,voiture,velo',
-            'cin_number'            => 'required|string|max:20',
-            'notes'                 => 'nullable|string|max:1000',
+            'name'         => 'required|string|max:100',
+            'phone'        => 'required|string|min:8|max:20',
+            'email'        => 'nullable|email|max:100',
+            'zone_id'      => 'required|exists:zones,id',
+            'vehicle_type' => 'required|in:scooter,moto,voiture,velo',
+            'cin_number'   => 'required|string|max:20',
+            'notes'        => 'nullable|string|max:1000',
         ], [
             'name.required'         => 'Veuillez indiquer votre nom complet.',
             'phone.required'        => 'Le numéro de téléphone est obligatoire.',
-            'phone.unique'          => 'Ce numéro de téléphone est déjà enregistré dans notre système.',
-            'email.required'        => 'L\'adresse email est obligatoire.',
-            'email.unique'          => 'Cet email est déjà associé à un compte.',
-            'password.required'     => 'Veuillez choisir un mot de passe sécurisé.',
-            'password.confirmed'    => 'La confirmation du mot de passe ne correspond pas.',
-            'password.min'          => 'Le mot de passe doit comporter au moins 6 caractères.',
             'zone_id.required'      => 'Veuillez sélectionner votre ville / zone de livraison principale.',
             'vehicle_type.required' => 'Veuillez préciser le moyen de transport utilisé.',
             'cin_number.required'   => 'Le numéro de carte d\'identité nationale (CIN) est obligatoire.',
         ]);
 
-        // 1. Création de l'utilisateur avec rôle courier et statut 'pending' (attente validation Admin)
-        $user = User::create([
-            'name'     => $validated['name'],
-            'phone'    => $validated['phone'],
-            'email'    => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role'     => 'courier',
-            'status'   => 'pending',
-        ]);
+        $rawPhone = preg_replace('/\s+/', '', $validated['phone']);
+        if (!str_starts_with($rawPhone, '+')) {
+            $rawPhone = '+216' . ltrim($rawPhone, '0');
+        }
 
-        // 2. Création de la fiche de candidature
-        $application = CourierApplication::create([
-            'user_id'      => $user->id,
+        // Vérifier si un compte livreur actif existe déjà avec ce numéro
+        $existingCourier = User::where('phone', $rawPhone)
+            ->where('role', 'courier')
+            ->where('status', 'active')
+            ->first();
+
+        if ($existingCourier) {
+            return back()->withInput()->withErrors([
+                'phone' => 'Ce numéro de téléphone est déjà enregistré en tant que livreur actif. Vous pouvez vous connecter directement.',
+            ]);
+        }
+
+        // Vérifier si une candidature est déjà en attente
+        $pendingApp = CourierApplication::where('phone', $rawPhone)
+            ->where('status', 'pending')
+            ->first();
+
+        if ($pendingApp) {
+            return back()->withInput()->withErrors([
+                'phone' => 'Une candidature avec ce numéro de téléphone est déjà en attente d\'examen par l\'administrateur.',
+            ]);
+        }
+
+        // Création UNIQUE de la candidature (aucun compte utilisateur créé pour le moment)
+        CourierApplication::create([
+            'user_id'      => null,
             'zone_id'      => $validated['zone_id'],
             'name'         => $validated['name'],
-            'phone'        => $validated['phone'],
-            'email'        => $validated['email'],
+            'phone'        => $rawPhone,
+            'email'        => $validated['email'] ?? null,
             'vehicle_type' => $validated['vehicle_type'],
             'cin_number'   => $validated['cin_number'],
             'notes'        => $validated['notes'] ?? null,

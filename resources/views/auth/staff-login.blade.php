@@ -100,74 +100,165 @@
         </div>
     </form>
 @else
-    {{-- Formulaire standard de connexion équipe --}}
-    <form method="POST" action="{{ route('staff.attempt') }}" id="staffForm">
-        @csrf
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
-            <h1>Connexion équipe</h1>
-            <span class="bd x" style="font-size:12px;font-weight:700">Portail Pro</span>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <h1 style="font-size:1.5rem;margin:0;">Portail Professionnel</h1>
+        <span class="bd x" style="font-size:12px;font-weight:700">Accès Équipe</span>
+    </div>
+
+    @if(session('success'))
+        <div class="al g" role="alert" style="padding:10px 14px;font-size:13.5px;margin-bottom:12px">
+            <span>✓ {{ session('success') }}</span>
         </div>
-        
-        <p class="mut" style="font-size:14px;line-height:1.5">
-            Connectez-vous avec vos identifiants pour accéder à votre console dédiée.
-        </p>
+    @endif
 
-        @if(session('warning'))
-            <div class="al" role="alert" style="padding:10px 14px;font-size:13.5px">
-                <span>{{ session('warning') }}</span>
-            </div>
-        @endif
-
-        @if(session('error'))
-            <div class="al r" role="alert" style="padding:10px 14px;font-size:13.5px">
-                <span>{{ session('error') }}</span>
-            </div>
-        @endif
-
-        @error('email')
-            <div class="al r" role="alert" style="padding:10px 14px;font-size:13.5px">
-                <span>{{ $message }}</span>
-            </div>
-        @enderror
-
-        <div style="display:flex;flex-direction:column;gap:6px">
-            <label for="staffEmail" style="font-weight:700;font-size:14px;color:var(--tx)">Email professionnel</label>
-            <input 
-                id="staffEmail"
-                type="email" 
-                name="email" 
-                value="{{ old('email') }}" 
-                placeholder="votre-email@exemple.tn" 
-                required 
-                autocomplete="email"
-            >
+    @if(session('warning'))
+        <div class="al" role="alert" style="padding:10px 14px;font-size:13.5px;margin-bottom:12px">
+            <span>{{ session('warning') }}</span>
         </div>
+    @endif
 
-        <div style="display:flex;flex-direction:column;gap:6px">
-            <label for="staffPassword" style="font-weight:700;font-size:14px;color:var(--tx)">Mot de passe</label>
-            <input 
-                id="staffPassword"
-                type="password" 
-                name="password" 
-                value=""
-                placeholder="••••••••••••" 
-                required 
-                autocomplete="current-password"
-            >
+    @if(session('error'))
+        <div class="al r" role="alert" style="padding:10px 14px;font-size:13.5px;margin-bottom:12px">
+            <span>{{ session('error') }}</span>
         </div>
+    @endif
 
-        <button class="btn block" type="submit" style="margin-top:6px">
-            Se connecter à mon espace ➔
+    {{-- Onglets de sélection du rôle --}}
+    <div style="display:flex;gap:8px;margin-bottom:16px;">
+        <button type="button" id="tabCourier" style="flex:1;padding:10px;border:none;background:var(--olive);color:#fff;border-radius:10px;font-weight:700;font-size:13.5px;cursor:pointer;transition:all .2s;">
+            🛵 Espace Livreur
         </button>
+        <button type="button" id="tabStaff" style="flex:1;padding:10px;border:1.5px solid var(--line);background:transparent;color:var(--tx);border-radius:10px;font-weight:700;font-size:13.5px;cursor:pointer;transition:all .2s;">
+            🏢 Restaurant & Admin
+        </button>
+    </div>
 
-        <div style="border-top:1px solid var(--line);padding-top:14px;margin-top:6px;display:flex;flex-direction:column;gap:8px;text-align:center">
-            <a class="mut" href="{{ route('login') }}" style="font-size:13.5px;color:var(--rust);font-weight:600;text-decoration:none">
-                👤 Vous êtes un client particulier ? <u>Connexion par SMS</u>
-            </a>
-            <a class="mut" href="{{ route('home') }}" style="font-size:13px">
-                ← Retour à l’accueil
-            </a>
-        </div>
-    </form>
+    {{-- 1. Formulaire Connexion Livreur (Par Téléphone) --}}
+    <div id="formCourier" style="display:block;">
+        <form method="POST" action="{{ route('staff.courier.login') }}">
+            @csrf
+            <p class="mut" style="font-size:13.5px;line-height:1.5;margin-bottom:12px">
+                Saisissez votre numéro de mobile. L'accès est activé dès acceptation de votre dossier par l'administrateur.
+            </p>
+
+            @error('phone')
+                <div class="al r" role="alert" style="padding:10px 14px;font-size:13px;margin-bottom:12px">
+                    <span>{{ $message }}</span>
+                </div>
+            @enderror
+
+            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px">
+                <label for="courierPhone" style="font-weight:700;font-size:13.5px;color:var(--tx)">Numéro de téléphone mobile *</label>
+                <input 
+                    id="courierPhone"
+                    type="tel" 
+                    name="phone" 
+                    value="{{ old('phone') }}" 
+                    placeholder="Ex: 98123456 ou 21000000" 
+                    required 
+                    autocomplete="tel"
+                >
+            </div>
+
+            <button class="btn olive block" type="submit" style="padding:12px;font-size:15px;font-weight:700">
+                Accéder à mon espace livreur 🛵
+            </button>
+
+            <div style="margin-top:14px;padding:12px;background:#F9F7F3;border-radius:8px;font-size:12.5px;color:var(--tx);line-height:1.5">
+                💡 <b>Nouveau livreur ?</b> Vous devez d'abord envoyer votre candidature. Dès que l'administrateur l'accepte, votre espace sera actif.<br>
+                <a href="{{ route('courier.apply') }}" style="color:var(--rust);font-weight:700;display:inline-block;margin-top:4px">
+                    ➔ Postuler via « Devenir livreur »
+                </a>
+            </div>
+        </form>
+    </div>
+
+    {{-- 2. Formulaire Connexion Restaurant & Admin (Email + Mot de passe) --}}
+    <div id="formStaff" style="display:none;">
+        <form method="POST" action="{{ route('staff.attempt') }}" id="staffForm">
+            @csrf
+            <p class="mut" style="font-size:13.5px;line-height:1.5;margin-bottom:12px">
+                Espace réservé aux gérants de restaurants partenaires et aux administrateurs de FromDarna.
+            </p>
+
+            @error('email')
+                <div class="al r" role="alert" style="padding:10px 14px;font-size:13px;margin-bottom:12px">
+                    <span>{{ $message }}</span>
+                </div>
+            @enderror
+
+            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px">
+                <label for="staffEmail" style="font-weight:700;font-size:13.5px;color:var(--tx)">Email professionnel</label>
+                <input 
+                    id="staffEmail"
+                    type="email" 
+                    name="email" 
+                    value="{{ old('email') }}" 
+                    placeholder="contact@exemple.tn" 
+                    autocomplete="email"
+                >
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px">
+                <label for="staffPassword" style="font-weight:700;font-size:13.5px;color:var(--tx)">Mot de passe</label>
+                <input 
+                    id="staffPassword"
+                    type="password" 
+                    name="password" 
+                    placeholder="••••••••••••" 
+                    autocomplete="current-password"
+                >
+            </div>
+
+            <button class="btn block" type="submit" style="padding:12px;font-size:15px;font-weight:700">
+                Se connecter à la console ➔
+            </button>
+        </form>
+    </div>
+
+    <div style="border-top:1px solid var(--line);padding-top:14px;margin-top:16px;display:flex;flex-direction:column;gap:8px;text-align:center">
+        <a class="mut" href="{{ route('login') }}" style="font-size:13px;color:var(--rust);font-weight:600;text-decoration:none">
+            👤 Vous êtes client ? <u>Accéder à l'espace commande</u>
+        </a>
+        <a class="mut" href="{{ route('home') }}" style="font-size:12.5px">
+            ← Retour à l’accueil
+        </a>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const tabC = document.getElementById('tabCourier');
+            const tabS = document.getElementById('tabStaff');
+            const formC = document.getElementById('formCourier');
+            const formS = document.getElementById('formStaff');
+
+            tabC?.addEventListener('click', () => {
+                formC.style.display = 'block';
+                formS.style.display = 'none';
+                tabC.style.background = 'var(--olive)';
+                tabC.style.color = '#fff';
+                tabC.style.border = 'none';
+                tabS.style.background = 'transparent';
+                tabS.style.color = 'var(--tx)';
+                tabS.style.border = '1.5px solid var(--line)';
+            });
+
+            tabS?.addEventListener('click', () => {
+                formC.style.display = 'none';
+                formS.style.display = 'block';
+                tabS.style.background = 'var(--rust)';
+                tabS.style.color = '#fff';
+                tabS.style.border = 'none';
+                tabC.style.background = 'transparent';
+                tabC.style.color = 'var(--tx)';
+                tabC.style.border = '1.5px solid var(--line)';
+            });
+
+            // Si erreur email, ouvrir automatiquement l'onglet Restaurant & Admin
+            @if($errors->has('email'))
+                tabS?.click();
+            @endif
+        });
+    </script>
 @endif
 @endsection

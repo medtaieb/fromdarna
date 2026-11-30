@@ -14,7 +14,7 @@ return new class extends Migration
             $table->foreignId('zone_id')->nullable()->constrained('zones')->nullOnDelete();
             $table->string('name', 100);
             $table->string('phone', 20);
-            $table->string('email', 100);
+            $table->string('email', 100)->nullable();
             $table->string('vehicle_type', 30)->default('scooter'); // scooter, moto, voiture, velo
             $table->string('cin_number', 20)->nullable();
             $table->text('notes')->nullable();
