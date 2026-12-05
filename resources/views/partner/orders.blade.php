@@ -65,18 +65,18 @@
                                 @if($o->courier->phone)
                                     <div class="mut" style="font-size:11.5px"><a href="tel:{{ $o->courier->phone }}">📞 {{ $o->courier->phone }}</a></div>
                                 @endif
-                            @elseif(in_array($o->status, ['PLACED', 'ACCEPTED', 'READY']))
-                                <form method="POST" action="{{ route('partner.orders.dispatch', $o) }}" style="display:flex;gap:4px;align-items:center">
+                            @endif
+
+                            @if(in_array($o->status, ['PLACED', 'ACCEPTED', 'READY']))
+                                <form method="POST" action="{{ route('partner.orders.dispatch', $o) }}" style="display:flex;gap:4px;align-items:center;margin-top:{{ $o->courier ? '4px' : '0' }}">
                                     @csrf
-                                    <select name="courier_id" class="f" required style="padding:4px 6px;font-size:11.5px;max-width:130px">
+                                    <select name="courier_id" class="f" required style="padding:4px 6px;font-size:11.5px;max-width:155px">
                                         <option value="">-- Choisir livreur --</option>
-                                        @foreach($activeCouriers as $cr)
-                                            <option value="{{ $cr->id }}">{{ $cr->name }}</option>
-                                        @endforeach
+                                        @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $o->courier_id])
                                     </select>
-                                    <button class="btn olive sm" type="submit" style="padding:4px 8px;font-size:11px" title="Expédier au client">🛵 Sortir</button>
+                                    <button class="btn olive sm" type="submit" style="padding:4px 8px;font-size:11px" title="Envoyer avec ce livreur">🛵 Sortir</button>
                                 </form>
-                            @else
+                            @elseif(!$o->courier)
                                 <span class="mut" style="font-size:12px">—</span>
                             @endif
                         </td>

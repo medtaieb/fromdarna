@@ -257,7 +257,7 @@ class OrderController extends Controller
         $user = Auth::user();
 
         if ($user) {
-            $orders = Order::with(['store', 'items'])
+            $orders = Order::with(['store', 'items', 'courier'])
                 ->where('user_id', $user->id)
                 ->latest()
                 ->paginate(10);

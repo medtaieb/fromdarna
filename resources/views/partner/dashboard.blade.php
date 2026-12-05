@@ -140,6 +140,41 @@
     </x-card>
 </div>
 
+{{-- ── 0. LIVREURS PRÉSENTS & DISPONIBLES ("MAJOUDIN 7ADHER") ── --}}
+@php
+    $readyCouriersCount = $activeCouriers->filter(fn($c) => $c->courierAvailabilityMeta()['code'] === 'ready')->count();
+@endphp
+<x-card style="margin-bottom:18px;border-left:4px solid var(--olive);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+        <div>
+            <h2 style="margin:0;font-size:17px">🛵 Livreurs disponibles pour vos commandes</h2>
+            <div class="mut" style="font-size:12.5px;margin-top:2px">
+                <strong>{{ $readyCouriersCount }}</strong> livreur(s) prêt(s) maintenant · <strong>{{ $activeCouriers->count() }}</strong> actif(s) sur le réseau
+            </div>
+        </div>
+        <a href="{{ route('partner.couriers') }}" class="btn ghost sm">Voir toute la flotte →</a>
+    </div>
+
+    @if($activeCouriers->isNotEmpty())
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+            @foreach($activeCouriers as $cr)
+                @php $meta = $cr->courierAvailabilityMeta(); @endphp
+                <div style="display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:{{ $meta['code'] === 'ready' ? '#F3F8F1' : '#FAF8F5' }};font-size:12.5px">
+                    <span>{{ $meta['icon'] }}</span>
+                    <div>
+                        <div style="font-weight:700;color:var(--tx)">{{ $cr->name }}</div>
+                        <div class="mut" style="font-size:11.5px">
+                            {{ $meta['label'] }}@if($cr->phone) · <a href="tel:{{ $cr->phone }}" style="color:inherit">{{ $cr->phone }}</a>@endif
+                        </div>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    @else
+        <div class="mut" style="font-size:13px">Aucun livreur actif pour le moment. L'administrateur peut activer les livreurs depuis la console Ops.</div>
+    @endif
+</x-card>
+
 {{-- ── 1. NOUVELLES COMMANDES URGENTES (À ACCEPTER EN 60s) ── --}}
 @if($newOrders->count())
 <div class="glow border-grad" style="padding:18px;border-radius:18px;background:var(--card);margin-bottom:20px">
@@ -191,10 +226,8 @@
                         <option value="45">⏱️ 45 min</option>
                     </select>
                     <select name="courier_id" class="f" style="padding:6px 8px;font-size:13px;border-radius:8px">
-                        <option value="">🛵 Livreur (facultatif)</option>
-                        @foreach($activeCouriers as $cr)
-                            <option value="{{ $cr->id }}">{{ $cr->name }} ({{ $cr->phone }})</option>
-                        @endforeach
+                        <option value="">🛵 Livreur disponible (facultatif)</option>
+                        @include('partner.partials.courier-options', ['couriers' => $activeCouriers])
                     </select>
                     <button class="btn olive" type="submit" style="font-weight:700">
                         ✓ Confirmer la commande
@@ -259,6 +292,8 @@
                     </div>
                 @endif
 
+                @include('partner.partials.courier-badge', ['order' => $ord])
+
                 <div class="order-actions-bar" style="display:flex;flex-direction:column;gap:8px">
                     <form method="POST" action="{{ route('partner.orders.ready', $ord) }}" style="width:100%">
                         @csrf
@@ -271,15 +306,11 @@
                     <form method="POST" action="{{ route('partner.orders.dispatch', $ord) }}" style="display:flex;gap:6px;align-items:center;background:#F9F8F5;padding:8px;border-radius:8px;border:1px solid var(--line);width:100%">
                         @csrf
                         <select name="courier_id" class="f" required style="flex:1;padding:6px 8px;font-size:12.5px;font-weight:600">
-                            <option value="">-- Choisir livreur --</option>
-                            @foreach($activeCouriers as $cr)
-                                <option value="{{ $cr->id }}" {{ $ord->courier_id == $cr->id ? 'selected' : '' }}>
-                                    🛵 {{ $cr->name }} ({{ $cr->phone }})
-                                </option>
-                            @endforeach
+                            <option value="">-- Sélectionner livreur --</option>
+                            @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $ord->courier_id])
                         </select>
                         <button class="btn olive sm" type="submit" style="white-space:nowrap;font-weight:700">
-                            🛵 Sortir pour livraison
+                            🛵 Envoyer avec ce livreur
                         </button>
                     </form>
                 </div>
@@ -314,19 +345,17 @@
                     @endforeach
                 </div>
 
+                @include('partner.partials.courier-badge', ['order' => $ord])
+
                 {{-- Remettre au coursier et expédier au client --}}
                 <form method="POST" action="{{ route('partner.orders.dispatch', $ord) }}" style="display:flex;gap:6px;align-items:center;background:#F9F8F5;padding:8px;border-radius:8px;border:1px solid var(--line);margin-bottom:8px">
                     @csrf
                     <select name="courier_id" class="f" required style="flex:1;padding:6px 8px;font-size:12.5px;font-weight:600">
-                        <option value="">-- Choisir livreur --</option>
-                        @foreach($activeCouriers as $cr)
-                            <option value="{{ $cr->id }}" {{ $ord->courier_id == $cr->id ? 'selected' : '' }}>
-                                🛵 {{ $cr->name }} ({{ $cr->phone }})
-                            </option>
-                        @endforeach
+                        <option value="">-- Sélectionner livreur --</option>
+                        @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $ord->courier_id])
                     </select>
                     <button class="btn olive sm" type="submit" style="white-space:nowrap;font-weight:700">
-                        🛵 Sortir pour livraison
+                        🛵 Envoyer avec ce livreur
                     </button>
                 </form>
 
@@ -372,6 +401,30 @@
                         <a href="{{ route('partner.orders.show', $ord->id) }}" class="btn ghost sm">
                             Détails
                         </a>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </x-card>
+@endif
+
+{{-- ── 4. LIVRÉES AUJOURD'HUI (AVEC NOM DU LIVREUR) ── --}}
+@if($deliveredToday->isNotEmpty())
+    <x-card style="margin-top:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <h2 style="margin:0">✅ Livrées aujourd'hui ({{ $deliveredToday->count() }})</h2>
+            <a href="{{ route('partner.orders', ['status' => 'delivered']) }}" class="btn ghost sm">Voir l'historique</a>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));gap:10px">
+            @foreach($deliveredToday->take(6) as $ord)
+                <div style="padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#FAFBF9;font-size:13px">
+                    <div style="display:flex;justify-content:space-between;align-items:center">
+                        <strong>#{{ $ord->ref }}</strong>
+                        <strong style="color:var(--olive)">{{ \App\Support\Money::tnd($ord->subtotal_millimes) }}</strong>
+                    </div>
+                    <div class="mut" style="font-size:12px;margin-top:2px">Client : {{ $ord->user->name ?? 'Client' }}</div>
+                    <div style="font-size:12px;margin-top:4px;font-weight:600">
+                        🛵 Livreur : {{ $ord->courier?->name ?? 'Non spécifié' }}
                     </div>
                 </div>
             @endforeach

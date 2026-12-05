@@ -56,9 +56,17 @@
 
             <div id="customer-tracking-map"></div>
 
-            <div id="courier-info-bar" style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--bg2);border-radius:10px;font-size:12.5px;margin-top:6px;{{ $order->courier ? '' : 'display:none' }}">
-                <span>Livreur assigné : <strong id="courier-name">{{ $order->courier?->name ?? 'En attente' }}</strong></span>
-                <span class="mut" id="courier-ping">Position mise à jour en direct</span>
+            <div id="courier-info-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 14px;background:{{ $order->courier ? '#F3F8F1' : 'var(--bg2)' }};border:1px solid {{ $order->courier ? '#C8DEC0' : 'var(--line)' }};border-radius:10px;font-size:13px;margin-top:8px;">
+                <span>
+                    🛵 <strong>Livreur assigné :</strong>
+                    <strong id="courier-name">{{ $order->courier?->name ?? 'En attente de sélection par le restaurant' }}</strong>
+                    @if($order->courier?->phone)
+                        · <a id="courier-phone-link" href="tel:{{ $order->courier->phone }}" style="color:var(--olive);font-weight:700">📞 {{ $order->courier->phone }}</a>
+                    @else
+                        <a id="courier-phone-link" href="#" style="display:none;color:var(--olive);font-weight:700"></a>
+                    @endif
+                </span>
+                <span class="mut" id="courier-ping" style="font-size:12px">{{ $order->courier ? 'Position mise à jour en direct' : 'Affectation en cours' }}</span>
             </div>
         </div>
 
@@ -207,31 +215,42 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (badge) badge.textContent = data.status_label;
                 }
 
-                if (data.courier && data.courier.lat && data.courier.lng) {
-                    const courierLat = data.courier.lat;
-                    const courierLng = data.courier.lng;
-
+                if (data.courier) {
+                    const infoBar = document.getElementById('courier-info-bar');
+                    const phoneLink = document.getElementById('courier-phone-link');
                     document.getElementById('courier-live-pill').style.display = 'inline-block';
-                    document.getElementById('courier-info-bar').style.display = 'flex';
+                    infoBar.style.display = 'flex';
+                    infoBar.style.background = '#F3F8F1';
+                    infoBar.style.borderColor = '#C8DEC0';
                     document.getElementById('courier-name').textContent = data.courier.name;
+                    if (phoneLink && data.courier.phone) {
+                        phoneLink.href = 'tel:' + data.courier.phone;
+                        phoneLink.textContent = ' · 📞 ' + data.courier.phone;
+                        phoneLink.style.display = 'inline';
+                    }
                     document.getElementById('courier-ping').textContent = 'Signal : ' + data.courier.last_ping;
 
-                    if (!mCourier) {
-                        mCourier = L.marker([courierLat, courierLng], { icon: courierIcon })
-                            .addTo(map)
-                            .bindPopup(`<b>🛵 ${data.courier.name}</b><br>Livreur FromDarna en route`);
-                    } else {
-                        mCourier.setLatLng([courierLat, courierLng]);
-                    }
+                    if (data.courier.lat && data.courier.lng) {
+                        const courierLat = data.courier.lat;
+                        const courierLng = data.courier.lng;
 
-                    // Mettre à jour le tracé pointillé
-                    if (trackLine) map.removeLayer(trackLine);
-                    trackLine = L.polyline([[courierLat, courierLng], [cLat, cLng]], {
-                        color: '#C41317',
-                        weight: 4,
-                        dashArray: '8, 8',
-                        opacity: 0.8
-                    }).addTo(map);
+                        if (!mCourier) {
+                            mCourier = L.marker([courierLat, courierLng], { icon: courierIcon })
+                                .addTo(map)
+                                .bindPopup(`<b>🛵 ${data.courier.name}</b><br>Livreur FromDarna`);
+                        } else {
+                            mCourier.setLatLng([courierLat, courierLng]);
+                        }
+
+                        // Mettre à jour le tracé pointillé
+                        if (trackLine) map.removeLayer(trackLine);
+                        trackLine = L.polyline([[courierLat, courierLng], [cLat, cLng]], {
+                            color: '#C41317',
+                            weight: 4,
+                            dashArray: '8, 8',
+                            opacity: 0.8
+                        }).addTo(map);
+                    }
                 }
             })
             .catch(err => console.log("Polling suivi", err));

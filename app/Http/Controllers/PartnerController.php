@@ -42,6 +42,27 @@ class PartnerController extends Controller
     }
 
     /**
+     * Liste des livreurs actifs triés par disponibilité (🟢 Prêt -> 🟡 En course -> ⚪ Hors ligne)
+     */
+    protected function getActiveCouriersWithAvailability()
+    {
+        return User::where('role', 'courier')
+            ->where('status', 'active')
+            ->with('courierLocation')
+            ->withCount([
+                'assignedOrders as active_courses_count' => function ($q) {
+                    $q->whereIn('status', ['ACCEPTED', 'READY', 'PICKED_UP']);
+                },
+            ])
+            ->get()
+            ->sortBy(function ($courier) {
+                $meta = $courier->courierAvailabilityMeta();
+                return sprintf('%d-%s', $meta['rank'], mb_strtolower($courier->name));
+            })
+            ->values();
+    }
+
+    /**
      * Tableau de bord restaurant (Partenaire) — Console Cuisine en direct
      */
     public function dashboard()
@@ -60,6 +81,7 @@ class PartnerController extends Controller
                 'todayRevenue'     => 0,
                 'todayCommission'  => 0,
                 'todayNet'         => 0,
+                'activeCouriers'   => collect(),
             ]);
         }
 
@@ -92,7 +114,8 @@ class PartnerController extends Controller
             ->get();
 
         // 5. Commandes terminées aujourd'hui (statut DELIVERED)
-        $deliveredToday = Order::where('store_id', $store->id)
+        $deliveredToday = Order::with(['user', 'courier'])
+            ->where('store_id', $store->id)
             ->where('status', 'DELIVERED')
             ->whereDate('created_at', today())
             ->latest()
@@ -109,11 +132,8 @@ class PartnerController extends Controller
         $todayCommission = (int) round($todayRevenue * $commissionRate);
         $todayNet = $todayRevenue - $todayCommission;
 
-        // Livreurs actifs disponibles pour le restaurant
-        $activeCouriers = User::where('role', 'courier')
-            ->where('status', 'active')
-            ->orderBy('name')
-            ->get();
+        // Livreurs actifs triés par disponibilité pour le restaurant
+        $activeCouriers = $this->getActiveCouriersWithAvailability();
 
         return view('partner.dashboard', compact(
             'store',
@@ -158,7 +178,7 @@ class PartnerController extends Controller
         }
 
         $orders = $query->latest()->paginate(15)->withQueryString();
-        $activeCouriers = User::where('role', 'courier')->where('status', 'active')->orderBy('name')->get();
+        $activeCouriers = $this->getActiveCouriersWithAvailability();
 
         return view('partner.orders', compact('store', 'orders', 'filter', 'activeCouriers'));
     }
@@ -180,7 +200,7 @@ class PartnerController extends Controller
             })
             ->firstOrFail();
 
-        $activeCouriers = User::where('role', 'courier')->where('status', 'active')->orderBy('name')->get();
+        $activeCouriers = $this->getActiveCouriersWithAvailability();
 
         return view('partner.order-show', compact('store', 'order', 'activeCouriers'));
     }
@@ -190,6 +210,11 @@ class PartnerController extends Controller
      */
     public function acceptOrder(Request $request, Order $order)
     {
+        $store = $this->getActiveStore();
+        if (!$store || $order->store_id !== $store->id) {
+            abort(403);
+        }
+
         $prepMinutes = (int) $request->input('prep_minutes', 15);
         if ($prepMinutes < 5) $prepMinutes = 15;
 
@@ -200,13 +225,17 @@ class PartnerController extends Controller
         ];
 
         if ($request->filled('courier_id')) {
-            $data['courier_id'] = $request->input('courier_id');
+            $courier = User::where('role', 'courier')
+                ->where('status', 'active')
+                ->findOrFail($request->input('courier_id'));
+            $data['courier_id'] = $courier->id;
         }
 
         $order->update($data);
+        $order->load('courier');
 
         $courierName = $order->courier?->name;
-        $courierMsg = $courierName ? " · Livreur : {$courierName}" : "";
+        $courierMsg = $courierName ? " · Livreur assigné : {$courierName}" : "";
 
         return back()->with('success', "Commande #{$order->ref} confirmée ! Prête dans environ {$prepMinutes} minutes{$courierMsg}.");
     }
@@ -227,7 +256,10 @@ class PartnerController extends Controller
             'courier_id.required' => 'Veuillez sélectionner un livreur.',
         ]);
 
-        $courier = User::findOrFail($validated['courier_id']);
+        $courier = User::where('role', 'courier')
+            ->where('status', 'active')
+            ->findOrFail($validated['courier_id']);
+
         $order->update(['courier_id' => $courier->id]);
 
         return back()->with('success', "Livreur « {$courier->name} » assigné à la commande #{$order->ref}.");
@@ -249,7 +281,9 @@ class PartnerController extends Controller
             'courier_id.required' => 'Veuillez sélectionner le livreur qui effectuera la livraison.',
         ]);
 
-        $courier = User::findOrFail($validated['courier_id']);
+        $courier = User::where('role', 'courier')
+            ->where('status', 'active')
+            ->findOrFail($validated['courier_id']);
 
         $order->update([
             'courier_id'   => $courier->id,
@@ -284,18 +318,29 @@ class PartnerController extends Controller
      */
     public function readyOrder(Request $request, Order $order)
     {
+        $store = $this->getActiveStore();
+        if (!$store || $order->store_id !== $store->id) {
+            abort(403);
+        }
+
         $data = [
             'status'   => 'READY',
             'ready_at' => now(),
         ];
 
         if ($request->filled('courier_id')) {
-            $data['courier_id'] = $request->input('courier_id');
+            $courier = User::where('role', 'courier')
+                ->where('status', 'active')
+                ->findOrFail($request->input('courier_id'));
+            $data['courier_id'] = $courier->id;
         }
 
         $order->update($data);
+        $order->load('courier');
 
-        return back()->with('success', "Commande #{$order->ref} prête au comptoir !");
+        $courierMsg = $order->courier ? " · Livreur : {$order->courier->name}" : "";
+
+        return back()->with('success', "Commande #{$order->ref} prête au comptoir{$courierMsg} !");
     }
 
     /**
@@ -303,6 +348,11 @@ class PartnerController extends Controller
      */
     public function rejectOrder(Request $request, Order $order)
     {
+        $store = $this->getActiveStore();
+        if (!$store || $order->store_id !== $store->id) {
+            abort(403);
+        }
+
         $validated = $request->validate([
             'reason' => 'required|string|max:200',
         ]);
@@ -603,11 +653,8 @@ class PartnerController extends Controller
             ->take(15)
             ->get();
 
-        // 3. Livreurs actifs dans la zone du restaurant
-        $zoneCouriers = User::where('role', 'courier')
-            ->where('status', 'active')
-            ->with('courierLocation')
-            ->get();
+        // 3. Livreurs actifs dans la zone du restaurant (triés par disponibilité)
+        $zoneCouriers = $this->getActiveCouriersWithAvailability();
 
         return view('partner.couriers', compact('store', 'activeOrders', 'todayDelivered', 'zoneCouriers'));
     }

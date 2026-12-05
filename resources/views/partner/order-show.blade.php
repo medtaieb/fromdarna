@@ -94,9 +94,7 @@
                             Livreur (facultatif)
                             <select name="courier_id">
                                 <option value="">-- Choisir plus tard --</option>
-                                @foreach($activeCouriers as $cr)
-                                    <option value="{{ $cr->id }}">{{ $cr->name }} ({{ $cr->phone }})</option>
-                                @endforeach
+                                @include('partner.partials.courier-options', ['couriers' => $activeCouriers])
                             </select>
                         </label>
                     </div>
@@ -137,12 +135,8 @@
                     <label class="f">
                         <strong>Livreur qui prend en charge la livraison :</strong>
                         <select name="courier_id" required style="padding:8px 10px;font-size:13.5px;font-weight:600">
-                            <option value="">-- Choisir le livreur --</option>
-                            @foreach($activeCouriers as $cr)
-                                <option value="{{ $cr->id }}" {{ $order->courier_id == $cr->id ? 'selected' : '' }}>
-                                    🛵 {{ $cr->name }} ({{ $cr->phone }})
-                                </option>
-                            @endforeach
+                            <option value="">-- Choisir le livreur disponible --</option>
+                            @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $order->courier_id])
                         </select>
                     </label>
                     <button class="btn olive block" type="submit" style="padding:12px;font-weight:700">
@@ -167,12 +161,8 @@
                     <label class="f">
                         <strong>Livreur qui prend en charge la livraison :</strong>
                         <select name="courier_id" required style="padding:8px 10px;font-size:13.5px;font-weight:600">
-                            <option value="">-- Choisir le livreur --</option>
-                            @foreach($activeCouriers as $cr)
-                                <option value="{{ $cr->id }}" {{ $order->courier_id == $cr->id ? 'selected' : '' }}>
-                                    🛵 {{ $cr->name }} ({{ $cr->phone }})
-                                </option>
-                            @endforeach
+                            <option value="">-- Choisir le livreur disponible --</option>
+                            @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $order->courier_id])
                         </select>
                     </label>
                     <button class="btn olive block" type="submit" style="padding:12px;font-weight:700">

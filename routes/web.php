@@ -79,6 +79,7 @@ Route::prefix('partenaire')->middleware(['auth', 'role:partner,ops,admin'])->gro
 // ── Espace Livreur (middleware: auth, role:courier) ──────────────
 Route::prefix('livreur')->middleware(['auth', 'role:courier,ops,admin'])->group(function () {
     Route::get('/', [CourierController::class, 'dashboard'])->name('courier.dashboard');
+    Route::post('/disponibilite', [CourierController::class, 'toggleAvailability'])->name('courier.availability.toggle');
     Route::get('/courses/{id?}', [CourierController::class, 'delivery'])->name('courier.delivery');
     Route::post('/courses/{order}/status', [CourierController::class, 'updateOrderStatus'])->name('courier.order.status');
     Route::post('/location/ping', [CourierController::class, 'updateLocation'])->name('courier.location.ping');

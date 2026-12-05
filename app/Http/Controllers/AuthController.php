@@ -337,6 +337,16 @@ class AuthController extends Controller
             Auth::login($courier, true);
             $request->session()->regenerate();
 
+            $courier->courierLocation()->updateOrCreate(
+                ['user_id' => $courier->id],
+                [
+                    'latitude'     => $courier->courierLocation?->latitude ?? 36.6175,
+                    'longitude'    => $courier->courierLocation?->longitude ?? 10.4990,
+                    'is_online'    => true,
+                    'last_ping_at' => now(),
+                ]
+            );
+
             return redirect()->route('courier.dashboard')->with('success', "Bienvenue {$courier->name} ! Vous êtes connecté à votre espace livreur.");
         }
 

@@ -121,11 +121,8 @@
                         @endif
                     </td>
                     <td>
-                        @if($loc && $loc->is_online)
-                            <span class="bd g" style="font-size:0.8rem;">🟢 En ligne</span>
-                        @else
-                            <span class="bd x" style="font-size:0.8rem;">⚪ En attente</span>
-                        @endif
+                        @php $meta = $cr->courierAvailabilityMeta(); @endphp
+                        <span class="bd {{ $meta['badge'] }}" style="font-size:0.8rem;">{{ $meta['label'] }}</span>
                     </td>
                     <td class="mut" style="font-size:0.8rem;">
                         {{ $loc?->last_ping_at?->diffForHumans() ?? 'Récemment' }}

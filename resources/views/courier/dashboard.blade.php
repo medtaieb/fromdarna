@@ -3,13 +3,24 @@
 @section('title', 'Ma course · ' . ($user->name ?? 'Livreur'))
 
 @section('content')
-<x-title :title="'Bonjour ' . ($user->name ?? 'Walid')" :sub="'Grombalia · ' . ($user->isCashLimitExceeded() ? 'Plafond cash atteint' : 'En service')">
+@php
+    $isOnline = (bool) ($courierLocation?->is_online);
+@endphp
+<x-title :title="'Bonjour ' . ($user->name ?? 'Livreur')" :sub="'Grombalia · ' . ($user->isCashLimitExceeded() ? 'Plafond cash atteint' : ($isOnline ? 'Disponible pour les restaurants' : 'En pause'))">
     <x-slot name="actions">
         @if($isLimitExceeded)
             <span class="bd r pulse">⚠️ Plafond 150 TND dépassé</span>
-        @else
-            <span class="bd g"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#2E7D32;margin-right:4px"></span>En ligne</span>
         @endif
+        <form method="POST" action="{{ route('courier.availability.toggle') }}" style="display:inline">
+            @csrf
+            <button type="submit" class="btn sm {{ $isOnline ? 'olive' : 'ghost' }}">
+                @if($isOnline)
+                    <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:4px"></span>🟢 Disponible (Prêt)
+                @else
+                    ⚪ En pause (Passer disponible)
+                @endif
+            </button>
+        </form>
     </x-slot>
 </x-title>
 
@@ -57,40 +68,62 @@
 @endif
 
 <div class="cols">
-    {{-- Course active --}}
+    {{-- Courses assignées par le restaurant --}}
     <x-card>
-        @if($activeOrder)
-            <div class="row">
-                <h2>Course en cours · #{{ $activeOrder->ref }}</h2>
-                <x-badge :type="$activeOrder->statusBadgeType()">{{ $activeOrder->statusLabel() }}</x-badge>
+        @if($assignedOrders->isNotEmpty())
+            <div class="row" style="margin-bottom:10px">
+                <h2>Courses assignées ({{ $assignedOrders->count() }})</h2>
+                <x-badge type="g">🛵 Assignées à {{ $user->name }}</x-badge>
             </div>
-            <div class="grid g2" style="margin-top:10px">
-                <div>
-                    <span class="mut">Point de retrait</span><br>
-                    <b>🍽️ {{ $activeOrder->store->name }}</b><br>
-                    <span class="mut">{{ $activeOrder->store->address ?? 'Centre-ville' }}</span>
-                </div>
-                <div>
-                    <span class="mut">Point de livraison</span><br>
-                    <b>🏠 {{ $activeOrder->user->name ?? 'Client' }}</b><br>
-                    <span class="mut">{{ $activeOrder->delivery_city }} · {{ $activeOrder->delivery_landmark }}</span>
-                </div>
-            </div>
-            <div class="sum t" style="margin-top:12px">
-                <span>Cash à encaisser au client</span>
-                <span>{{ \App\Support\Money::tnd($activeOrder->total_millimes) }}</span>
-            </div>
-            <div class="acts" style="margin-top:14px">
-                <x-btn :href="route('courier.delivery', $activeOrder->id)" class="glow grad-animate">
-                    🗺️ Ouvrir le tracé & étapes
-                </x-btn>
-                <x-btn variant="ghost" href="https://www.google.com/maps/dir/?api=1&destination={{ $activeOrder->delivery_lat ?? 36.6191 }},{{ $activeOrder->delivery_lng ?? 10.5012 }}" target="_blank">
-                    🧭 Navigation Google Maps
-                </x-btn>
+
+            <div style="display:flex;flex-direction:column;gap:14px">
+                @foreach($assignedOrders as $ord)
+                    <div style="padding:12px;border:1.5px solid var(--line);border-radius:12px;background:{{ $ord->status === 'PICKED_UP' ? '#F6FAF3' : '#FFFDF8' }}">
+                        <div class="row" style="margin-bottom:8px">
+                            <strong>Course #{{ $ord->ref }}</strong>
+                            <x-badge :type="$ord->statusBadgeType()">{{ $ord->statusLabel() }}</x-badge>
+                        </div>
+                        <div class="grid g2" style="margin-top:6px">
+                            <div>
+                                <span class="mut">Point de retrait</span><br>
+                                <b>🍽️ {{ $ord->store->name }}</b><br>
+                                <span class="mut">{{ $ord->store->address ?? 'Centre-ville' }}</span>
+                            </div>
+                            <div>
+                                <span class="mut">Point de livraison</span><br>
+                                <b>🏠 {{ $ord->user->name ?? 'Client' }}</b>
+                                @if($ord->delivery_phone)
+                                    · <a href="tel:{{ $ord->delivery_phone }}" style="font-size:12.5px">📞 {{ $ord->delivery_phone }}</a>
+                                @endif
+                                <br>
+                                <span class="mut">{{ $ord->delivery_city }} · {{ $ord->delivery_landmark }}</span>
+                            </div>
+                        </div>
+                        <div class="sum t" style="margin-top:10px">
+                            <span>Cash à encaisser au client</span>
+                            <span>{{ \App\Support\Money::tnd($ord->total_millimes) }}</span>
+                        </div>
+                        <div class="acts" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+                            <x-btn :href="route('courier.delivery', $ord->id)" class="glow grad-animate">
+                                🗺️ Ouvrir le tracé & étapes
+                            </x-btn>
+                            @if(in_array($ord->status, ['ACCEPTED', 'READY']))
+                                <form method="POST" action="{{ route('courier.order.status', $ord) }}" style="display:inline">
+                                    @csrf
+                                    <input type="hidden" name="status" value="PICKED_UP">
+                                    <button class="btn olive sm" type="submit">🛵 J'ai récupéré la commande</button>
+                                </form>
+                            @endif
+                            <x-btn variant="ghost" href="https://www.google.com/maps/dir/?api=1&destination={{ $ord->delivery_lat ?? 36.6191 }},{{ $ord->delivery_lng ?? 10.5012 }}" target="_blank">
+                                🧭 Google Maps
+                            </x-btn>
+                        </div>
+                    </div>
+                @endforeach
             </div>
         @else
             <h2>Aucune course en cours</h2>
-            <p class="mut">Vous êtes en ligne. Les nouvelles commandes à livrer apparaîtront ici dès qu'un restaurant valide un panier.</p>
+            <p class="mut">Vous êtes {{ $isOnline ? 'disponible' : 'en pause' }}. Les commandes qui vous sont confiées par les restaurants apparaîtront ici automatiquement.</p>
             <x-btn :href="route('courier.delivery')" variant="ghost" size="sm" style="margin-top:8px">
                 Voir la dernière course archivée
             </x-btn>

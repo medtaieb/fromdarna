@@ -27,24 +27,40 @@ class CourierController extends Controller
     {
         $user = $this->getActiveCourier();
 
-        // Récupérer la course en cours assignée au livreur
-        $activeOrder = Order::with(['store.zone', 'user'])
+        // S'assurer qu'une fiche de présence existe pour ce livreur
+        $courierLocation = $user->courierLocation;
+        if (!$courierLocation) {
+            $courierLocation = CourierLocation::create([
+                'user_id'      => $user->id,
+                'latitude'     => 36.6175,
+                'longitude'    => 10.4990,
+                'heading'      => 0,
+                'speed'        => 0,
+                'battery'      => 100,
+                'is_online'    => true,
+                'last_ping_at' => now(),
+            ]);
+        }
+
+        // Récupérer toutes les courses assignées au livreur par les restaurants
+        $assignedOrders = Order::with(['store.zone', 'user', 'items.product'])
             ->where('courier_id', $user->id)
             ->whereIn('status', ['ACCEPTED', 'READY', 'PICKED_UP'])
+            ->orderByRaw("CASE status WHEN 'PICKED_UP' THEN 1 WHEN 'READY' THEN 2 WHEN 'ACCEPTED' THEN 3 ELSE 4 END")
             ->latest()
-            ->first();
+            ->get();
 
-        // Si aucune course assignée, chercher une commande prête à être prise
+        $activeOrder = $assignedOrders->first();
+
+        // Si aucune course assignée, afficher éventuellement une commande prête sans livreur
         $availableOrder = null;
-        if (!$activeOrder) {
+        if ($assignedOrders->isEmpty()) {
             $availableOrder = Order::with(['store.zone', 'user'])
                 ->whereNull('courier_id')
-                ->whereIn('status', ['PLACED', 'ACCEPTED', 'READY'])
+                ->where('status', 'READY')
                 ->latest()
                 ->first();
         }
-
-        $courierLocation = $user->courierLocation;
 
         // Calculs réels de caisse et plafond 150 TND
         $heldCash = $user->getHeldCashMillimes();
@@ -56,6 +72,7 @@ class CourierController extends Controller
         return view('courier.dashboard', compact(
             'user',
             'activeOrder',
+            'assignedOrders',
             'availableOrder',
             'courierLocation',
             'heldCash',
@@ -64,6 +81,33 @@ class CourierController extends Controller
             'isLimitExceeded',
             'todayEarnings'
         ));
+    }
+
+    /**
+     * Basculer la disponibilité du livreur (🟢 Disponible / ⚪ En pause)
+     */
+    public function toggleAvailability(Request $request)
+    {
+        $user = $this->getActiveCourier();
+        $loc = $user->courierLocation;
+
+        $newOnline = $loc ? !$loc->is_online : true;
+
+        CourierLocation::updateOrCreate(
+            ['user_id' => $user->id],
+            [
+                'latitude'     => $loc?->latitude ?? 36.6175,
+                'longitude'    => $loc?->longitude ?? 10.4990,
+                'is_online'    => $newOnline,
+                'last_ping_at' => now(),
+            ]
+        );
+
+        $msg = $newOnline
+            ? '🟢 Vous êtes maintenant marqué comme DISPONIBLE pour les restaurants.'
+            : '⚪ Vous êtes maintenant en PAUSE (indisponible pour de nouvelles courses).';
+
+        return back()->with('success', $msg);
     }
 
     /**
@@ -161,6 +205,7 @@ class CourierController extends Controller
 
         if ($status === 'PICKED_UP') {
             $order->update([
+                'courier_id'   => $order->courier_id ?: $user->id,
                 'status'       => 'PICKED_UP',
                 'picked_up_at' => now(),
             ]);

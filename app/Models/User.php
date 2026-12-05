@@ -133,6 +133,51 @@ class User extends Authenticatable
         return $count * 2500;
     }
 
+    /**
+     * Retourne le statut de disponibilité du livreur pour l'affichage restaurant / ops
+     */
+    public function courierAvailabilityMeta(): array
+    {
+        $isOnline = (bool) ($this->courierLocation?->is_online);
+        $activeCourses = isset($this->active_courses_count)
+            ? (int) $this->active_courses_count
+            : $this->assignedOrders()->whereIn('status', ['ACCEPTED', 'READY', 'PICKED_UP'])->count();
+
+        if ($isOnline && $activeCourses === 0) {
+            return [
+                'code'   => 'ready',
+                'icon'   => '🟢',
+                'label'  => 'Disponible (Prêt)',
+                'short'  => '🟢 Disponible',
+                'badge'  => 'g',
+                'rank'   => 1,
+                'active' => 0,
+            ];
+        }
+
+        if ($activeCourses > 0) {
+            return [
+                'code'   => 'busy',
+                'icon'   => '🟡',
+                'label'  => "En course ({$activeCourses})",
+                'short'  => "🟡 En course ({$activeCourses})",
+                'badge'  => 'o',
+                'rank'   => 2,
+                'active' => $activeCourses,
+            ];
+        }
+
+        return [
+            'code'   => 'offline',
+            'icon'   => '⚪',
+            'label'  => 'Hors ligne',
+            'short'  => '⚪ Hors ligne',
+            'badge'  => 'x',
+            'rank'   => 3,
+            'active' => 0,
+        ];
+    }
+
     public function hasRole(...$roles): bool
     {
         if (in_array($this->role, $roles, true)) {
