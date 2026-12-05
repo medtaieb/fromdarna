@@ -52,8 +52,8 @@ Route::delete('/compte/adresses/{address}', [CustomerController::class, 'deleteA
 Route::post('/compte/supprimer', [CustomerController::class, 'deleteAccount'])->name('account.delete');
 Route::view('/hors-zone', 'customer.out-of-zone')->name('out-of-zone');
 
-// ── Espace Partenaire (Console Restaurant - middleware: auth, role:partner) ──
-Route::prefix('partenaire')->middleware(['auth', 'role:partner,ops,admin'])->group(function () {
+// ── Espace Partenaire (Console Restaurant - strictement réservée aux partenaires) ──
+Route::prefix('partenaire')->middleware(['auth', 'role:partner'])->group(function () {
     Route::get('/', [PartnerController::class, 'dashboard'])->name('partner.dashboard');
     Route::get('/commandes', [PartnerController::class, 'orders'])->name('partner.orders');
     Route::get('/commandes/{id}', [PartnerController::class, 'orderShow'])->name('partner.orders.show');
@@ -76,8 +76,8 @@ Route::prefix('partenaire')->middleware(['auth', 'role:partner,ops,admin'])->gro
     Route::get('/livreurs', [PartnerController::class, 'couriers'])->name('partner.couriers');
 });
 
-// ── Espace Livreur (middleware: auth, role:courier) ──────────────
-Route::prefix('livreur')->middleware(['auth', 'role:courier,ops,admin'])->group(function () {
+// ── Espace Livreur (strictement réservé aux livreurs) ──────────────
+Route::prefix('livreur')->middleware(['auth', 'role:courier'])->group(function () {
     Route::get('/', [CourierController::class, 'dashboard'])->name('courier.dashboard');
     Route::post('/disponibilite', [CourierController::class, 'toggleAvailability'])->name('courier.availability.toggle');
     Route::get('/courses/{id?}', [CourierController::class, 'delivery'])->name('courier.delivery');

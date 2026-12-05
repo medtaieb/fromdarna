@@ -60,7 +60,7 @@
                     </td>
                     <td style="white-space:nowrap;">
                         <div style="display:flex;gap:6px;align-items:center;">
-                            <x-btn variant="ghost" size="sm" :href="route('partner.dashboard', ['store_id' => $s->id])" title="Ouvrir le dashboard cuisine de ce restaurant">👀 Dashboard</x-btn>
+                            <x-btn variant="ghost" size="sm" :href="route('ops.orders', ['store_id' => $s->id])" title="Voir les commandes de ce restaurant">📋 Commandes</x-btn>
                             <x-btn variant="ghost" size="sm" :href="route('ops.stores.edit', $s->id)">Modifier & Menu</x-btn>
                             
                             <form method="POST" action="{{ route('ops.stores.destroy', $s->id) }}" style="display:inline;">
