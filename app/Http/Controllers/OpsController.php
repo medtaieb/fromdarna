@@ -8,6 +8,7 @@ use App\Models\CourierCashDrop;
 use App\Models\CourierLocation;
 use App\Models\Order;
 use App\Models\OrderIncident;
+use App\Models\PortalNotification;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
@@ -169,7 +170,7 @@ class OpsController extends Controller
      */
     public function orderShow($id)
     {
-        $order = Order::with(['store.zone', 'user', 'courier.courierLocation', 'items.product', 'incidents.courier'])
+        $order = Order::with(['store.zone', 'user', 'courier.courierLocation', 'items.product', 'incidents.courier', 'histories.actor', 'histories.courier', 'cancelledBy'])
             ->where('id', $id)
             ->orWhere('ref', $id)
             ->firstOrFail();
@@ -190,13 +191,37 @@ class OpsController extends Controller
             'courier_id' => 'required|exists:users,id',
         ]);
 
+        $courier = User::where('role', 'courier')->findOrFail($validated['courier_id']);
+        $previousStatus = $order->delivery_status ?? $order->status;
+
         $order->update([
-            'courier_id' => $validated['courier_id'],
-            'status' => $order->status === 'PLACED' ? 'ACCEPTED' : $order->status,
-            'accepted_at' => $order->accepted_at ?? now(),
+            'courier_id'          => $courier->id,
+            'status'              => $order->status === 'PLACED' ? 'ACCEPTED' : $order->status,
+            'delivery_status'     => 'PENDING_COURIER',
+            'accepted_at'         => $order->accepted_at ?? now(),
+            'courier_assigned_at' => now(),
         ]);
 
-        return back()->with('success', "Commande #{$order->ref} assignée au livreur avec succès.");
+        $order->recordHistory(
+            'courier_assigned',
+            "Livreur {$courier->name} affecté manuellement à la commande #{$order->ref} par l'administration.",
+            auth()->user(),
+            $previousStatus,
+            'PENDING_COURIER',
+            $courier->id
+        );
+
+        PortalNotification::notify(
+            'courier',
+            'courier_assigned',
+            "🛵 Mission #{$order->ref} (Ops)",
+            "L'équipe Ops vous a affecté la commande #{$order->ref} chez {$order->store?->name}.",
+            $courier->id,
+            $order->store_id,
+            $order->id
+        );
+
+        return back()->with('success', "Commande #{$order->ref} assignée à {$courier->name} avec succès.");
     }
 
     /**
@@ -209,6 +234,7 @@ class OpsController extends Controller
             'reason' => 'nullable|string',
         ]);
 
+        $previousStatus = $order->status;
         $status = $validated['status'];
         $updates = ['status' => $status];
 
@@ -218,14 +244,29 @@ class OpsController extends Controller
             $updates['ready_at'] = now();
         } elseif ($status === 'PICKED_UP' && !$order->picked_up_at) {
             $updates['picked_up_at'] = now();
+            $updates['delivery_status'] = 'PICKED_UP';
         } elseif ($status === 'DELIVERED' && !$order->delivered_at) {
             $updates['delivered_at'] = now();
+            $updates['delivery_status'] = 'DELIVERED';
             $updates['payment_status'] = 'paid';
         } elseif ($status === 'CANCELLED') {
             $updates['rejection_reason'] = $validated['reason'] ?? 'Annulée manuellement par Ops';
+            $updates['cancellation_reason'] = $validated['reason'] ?? 'Annulée manuellement par Ops';
+            $updates['cancelled_at'] = now();
+            $updates['cancelled_by'] = auth()->id();
+            $updates['delivery_status'] = null;
         }
 
         $order->update($updates);
+
+        $order->recordHistory(
+            'ops_status_override',
+            "Statut modifié par l'administration Ops : {$previousStatus} → {$status}" . (!empty($validated['reason']) ? " ({$validated['reason']})" : ''),
+            auth()->user(),
+            $previousStatus,
+            $status,
+            $order->courier_id
+        );
 
         return back()->with('success', "Statut de la commande #{$order->ref} mis à jour : {$order->statusLabel()}.");
     }
@@ -245,10 +286,40 @@ class OpsController extends Controller
             $reason .= " (Remboursement accordé : " . number_format($validated['amount'], 3, ',', ' ') . " TND)";
         }
 
+        $previousStatus = $order->status;
+        $previousCourierId = $order->courier_id;
+
         $order->update([
-            'status' => 'CANCELLED',
-            'rejection_reason' => $reason,
+            'status'              => 'CANCELLED',
+            'delivery_status'     => null,
+            'courier_id'          => null,
+            'rejection_reason'    => $reason,
+            'cancellation_reason' => $reason,
+            'cancelled_at'        => now(),
+            'cancelled_by'        => auth()->id(),
         ]);
+
+        $order->recordHistory(
+            'order_cancelled',
+            "Commande #{$order->ref} annulée par l'administration Ops ({$reason}).",
+            auth()->user(),
+            $previousStatus,
+            'CANCELLED',
+            $previousCourierId,
+            ['reason' => $reason]
+        );
+
+        if ($order->user_id) {
+            PortalNotification::notify(
+                'customer',
+                'order_cancelled',
+                "❌ Commande #{$order->ref} annulée",
+                "Motif : {$reason}",
+                $order->user_id,
+                $order->store_id,
+                $order->id
+            );
+        }
 
         return back()->with('success', "Commande #{$order->ref} annulée. Motif enregistré : {$reason}");
     }
@@ -643,6 +714,17 @@ class OpsController extends Controller
             'status' => 'resolved',
             'resolution_notes' => $validated['resolution_notes'],
         ]);
+
+        if ($incident->order) {
+            $incident->order->recordHistory(
+                'incident_resolved',
+                "Incident #{$incident->id} résolu par l'administration Ops : {$validated['resolution_notes']}",
+                auth()->user(),
+                null,
+                null,
+                $incident->courier_id
+            );
+        }
 
         return back()->with('success', "Incident #{$incident->id} marqué comme résolu.");
     }

@@ -12,6 +12,7 @@
 
 @if(session('success'))<div class="flash ok" role="alert">{{ session('success') }}</div>@endif
 @if(session('info'))<div class="flash info" role="alert">{{ session('info') }}</div>@endif
+@if(session('warning'))<div class="flash warn" role="alert">{{ session('warning') }}</div>@endif
 
 <div class="cols">
     <div class="stack">
@@ -64,6 +65,28 @@
                 ['Livrée au client', $order->delivered_at ? $order->delivered_at->format('H:i') : 'En attente'],
             ]" />
         </x-card>
+
+        @if($order->histories->isNotEmpty())
+            <x-card>
+                <h2>🕒 Historique & Traçabilité</h2>
+                <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+                    @foreach($order->histories as $hist)
+                        <div style="display:flex;justify-content:space-between;gap:10px;padding:8px 10px;background:var(--bg2);border-radius:8px;font-size:12.5px">
+                            <div>
+                                <div>{{ $hist->description }}</div>
+                                @if($hist->actor || $hist->courier)
+                                    <div class="mut" style="font-size:11.5px;margin-top:2px">
+                                        @if($hist->actor)Par : {{ $hist->actor->name }} ({{ $hist->actor_role }})@endif
+                                        @if($hist->courier) · Livreur : {{ $hist->courier->name }}@endif
+                                    </div>
+                                @endif
+                            </div>
+                            <span class="mut" style="white-space:nowrap">{{ $hist->created_at->format('d/m/Y H:i') }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            </x-card>
+        @endif
     </div>
 
     <div class="stack">
@@ -94,7 +117,7 @@
                             Livreur (facultatif)
                             <select name="courier_id">
                                 <option value="">-- Choisir plus tard --</option>
-                                @include('partner.partials.courier-options', ['couriers' => $activeCouriers])
+                                @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'storeZoneId' => $store->zone_id])
                             </select>
                         </label>
                     </div>
@@ -136,7 +159,7 @@
                         <strong>Livreur qui prend en charge la livraison :</strong>
                         <select name="courier_id" required style="padding:8px 10px;font-size:13.5px;font-weight:600">
                             <option value="">-- Choisir le livreur disponible --</option>
-                            @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $order->courier_id])
+                            @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $order->courier_id, 'storeZoneId' => $store->zone_id])
                         </select>
                     </label>
                     <button class="btn olive block" type="submit" style="padding:12px;font-weight:700">
@@ -162,7 +185,7 @@
                         <strong>Livreur qui prend en charge la livraison :</strong>
                         <select name="courier_id" required style="padding:8px 10px;font-size:13.5px;font-weight:600">
                             <option value="">-- Choisir le livreur disponible --</option>
-                            @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $order->courier_id])
+                            @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $order->courier_id, 'storeZoneId' => $store->zone_id])
                         </select>
                     </label>
                     <button class="btn olive block" type="submit" style="padding:12px;font-weight:700">

@@ -7,6 +7,7 @@ use App\Models\CourierCashDrop;
 use App\Models\CourierLocation;
 use App\Models\Order;
 use App\Models\OrderIncident;
+use App\Models\PortalNotification;
 use App\Models\User;
 use App\Models\Zone;
 use Illuminate\Http\Request;
@@ -69,6 +70,13 @@ class CourierController extends Controller
         $isLimitExceeded = $user->isCashLimitExceeded();
         $todayEarnings = $user->getTodayEarningsMillimes();
 
+        $notifications = PortalNotification::where('audience', 'courier')
+            ->where('user_id', $user->id)
+            ->where('is_read', false)
+            ->latest()
+            ->take(6)
+            ->get();
+
         return view('courier.dashboard', compact(
             'user',
             'activeOrder',
@@ -79,7 +87,8 @@ class CourierController extends Controller
             'cashLimit',
             'cashPercent',
             'isLimitExceeded',
-            'todayEarnings'
+            'todayEarnings',
+            'notifications'
         ));
     }
 
@@ -111,7 +120,7 @@ class CourierController extends Controller
     }
 
     /**
-     * Étapes de livraison & Tracé GPS
+     * Étapes de livraison & Tracé GPS (uniquement pour les commandes affectées à ce livreur)
      */
     public function delivery($id = null)
     {
@@ -119,19 +128,17 @@ class CourierController extends Controller
 
         $order = null;
         if ($id) {
-            $order = Order::with(['store.zone', 'items.product', 'user'])->find($id);
+            $order = Order::with(['store.zone', 'items.product', 'user', 'histories'])
+                ->where('courier_id', $user->id)
+                ->findOrFail($id);
         }
 
         if (!$order) {
-            $order = Order::with(['store.zone', 'items.product', 'user'])
+            $order = Order::with(['store.zone', 'items.product', 'user', 'histories'])
                 ->where('courier_id', $user->id)
                 ->whereIn('status', ['ACCEPTED', 'READY', 'PICKED_UP'])
                 ->latest()
                 ->first();
-        }
-
-        if (!$order) {
-            $order = Order::with(['store.zone', 'items.product', 'user'])->latest()->first();
         }
 
         $courierLocation = $user->courierLocation;
@@ -175,56 +182,291 @@ class CourierController extends Controller
     }
 
     /**
-     * Progression du statut de la course par le livreur
+     * Progression du statut de la livraison par le livreur (acceptation, étapes, remise finale)
      */
     public function updateOrderStatus(Request $request, Order $order)
     {
         $user = $this->getActiveCourier();
-        $status = $request->input('status'); // ACCEPTED, PICKED_UP, DELIVERED
+        $status = $request->input('status');
 
-        if ($status === 'ACCEPTED') {
-            // Règle de sécurité : Bloquer si le plafond de 150 TND est dépassé
-            if ($user->isCashLimitExceeded()) {
-                return back()->with('warning', '⚠️ Impossible d’accepter une nouvelle course en cash : vous avez dépassé le plafond de 150 TND de cash en main. Veuillez déposer votre cash au bureau FromDarna de Grombalia.');
-            }
-
-            $order->update([
-                'courier_id'  => $user->id,
-                'status'      => 'ACCEPTED',
-                'accepted_at' => now(),
-            ]);
-            return back()->with('success', 'Course acceptée ! Rendez-vous au restaurant.');
+        // Vérification d'autorisation : seul le livreur affecté peut agir sur sa mission
+        $canAcceptUnassigned = ($status === 'ACCEPTED' && $order->courier_id === null && $order->status === 'READY');
+        if (!$canAcceptUnassigned && (int) $order->courier_id !== (int) $user->id) {
+            abort(403, 'Vous ne pouvez modifier que les livraisons qui vous sont affectées.');
         }
 
-        if ($status === 'DECLINED' || $status === 'REJECTED') {
+        if ($status === 'COURIER_ACCEPT' || $status === 'ACCEPTED') {
+            if ($user->isCashLimitExceeded()) {
+                return back()->with('warning', '⚠️ Impossible d’accepter une nouvelle course : plafond de 150 TND atteint. Déposez votre cash au QG.');
+            }
+
+            // Empêcher l'affectation simultanée à plusieurs missions incompatibles en cours
+            $hasIncompatibleActive = Order::where('courier_id', $user->id)
+                ->where('id', '!=', $order->id)
+                ->whereIn('delivery_status', ['ASSIGNED', 'ARRIVED_AT_STORE', 'PICKED_UP', 'EN_ROUTE_TO_CUSTOMER', 'ARRIVED_AT_CUSTOMER'])
+                ->whereNotIn('status', ['DELIVERED', 'CANCELLED', 'REJECTED'])
+                ->exists();
+
+            if ($hasIncompatibleActive) {
+                return back()->with('warning', '⚠️ Vous avez déjà une livraison en cours. Terminez-la avant d’en accepter une autre.');
+            }
+
+            $previousDeliveryStatus = $order->delivery_status ?? $order->status;
             $order->update([
-                'courier_id' => null,
+                'courier_id'          => $user->id,
+                'delivery_status'     => 'ASSIGNED',
+                'courier_accepted_at' => now(),
             ]);
-            return back()->with('info', "Course #{$order->ref} refusée et remise en attente pour un autre livreur.");
+
+            $order->recordHistory(
+                'courier_accepted',
+                "Mission acceptée par le livreur {$user->name} (Statut livraison : Affectée).",
+                $user,
+                $previousDeliveryStatus,
+                'ASSIGNED',
+                $user->id
+            );
+
+            PortalNotification::notify(
+                'partner',
+                'courier_accepted',
+                "✅ Mission #{$order->ref} acceptée par {$user->name}",
+                "Le livreur est affecté et se dirige vers votre restaurant.",
+                $order->store?->user_id,
+                $order->store_id,
+                $order->id
+            );
+
+            if ($order->user_id) {
+                PortalNotification::notify(
+                    'customer',
+                    'courier_accepted',
+                    "🛵 {$user->name} a pris en charge votre livraison",
+                    "Votre livreur est en route vers {$order->store?->name}.",
+                    $order->user_id,
+                    $order->store_id,
+                    $order->id
+                );
+            }
+
+            return back()->with('success', "Mission #{$order->ref} acceptée (« Affectée ») ! Rendez-vous chez {$order->store?->name}.");
+        }
+
+        if (in_array($status, ['COURIER_REFUSE', 'DECLINED', 'REJECTED'], true)) {
+            $reason = trim((string) $request->input('reason', '')) ?: 'Indisponibilité du livreur';
+            $previousDeliveryStatus = $order->delivery_status ?? $order->status;
+
+            $order->update([
+                'courier_id'      => null,
+                'delivery_status' => null,
+            ]);
+
+            $order->recordHistory(
+                'courier_refused',
+                "Mission refusée par le livreur {$user->name} ({$reason}). En attente d'un autre livreur.",
+                $user,
+                $previousDeliveryStatus,
+                'UNASSIGNED',
+                $user->id,
+                ['reason' => $reason]
+            );
+
+            PortalNotification::notify(
+                'partner',
+                'courier_refused',
+                "⚠️ Livreur indisponible pour #{$order->ref}",
+                "{$user->name} a refusé la mission ({$reason}). Veuillez sélectionner un autre livreur disponible.",
+                $order->store?->user_id,
+                $order->store_id,
+                $order->id
+            );
+
+            return redirect()->route('courier.dashboard')->with('info', "Mission #{$order->ref} refusée. Le restaurant a été prévenu pour réaffecter la course.");
+        }
+
+        if ($status === 'ARRIVED_AT_STORE') {
+            $previous = $order->delivery_status ?? $order->status;
+            $order->update([
+                'delivery_status'     => 'ARRIVED_AT_STORE',
+                'arrived_at_store_at' => now(),
+            ]);
+
+            $order->recordHistory(
+                'courier_arrived_store',
+                "Livreur {$user->name} arrivé au restaurant {$order->store?->name}.",
+                $user,
+                $previous,
+                'ARRIVED_AT_STORE',
+                $user->id
+            );
+
+            PortalNotification::notify(
+                'partner',
+                'delivery_step',
+                "📍 {$user->name} est arrivé au restaurant",
+                "Le livreur attend la commande #{$order->ref} au comptoir.",
+                $order->store?->user_id,
+                $order->store_id,
+                $order->id
+            );
+
+            return back()->with('success', 'Étape enregistrée : Arrivé au restaurant.');
         }
 
         if ($status === 'PICKED_UP') {
+            $previous = $order->delivery_status ?? $order->status;
             $order->update([
-                'courier_id'   => $order->courier_id ?: $user->id,
-                'status'       => 'PICKED_UP',
-                'picked_up_at' => now(),
+                'courier_id'      => $order->courier_id ?: $user->id,
+                'status'          => 'PICKED_UP',
+                'delivery_status' => 'PICKED_UP',
+                'picked_up_at'    => now(),
             ]);
-            return back()->with('success', 'Commande récupérée ! En route vers le client.');
+
+            $order->recordHistory(
+                'order_picked_up',
+                "Commande #{$order->ref} récupérée au restaurant par {$user->name}.",
+                $user,
+                $previous,
+                'PICKED_UP',
+                $user->id
+            );
+
+            PortalNotification::notify(
+                'partner',
+                'delivery_step',
+                "🛍️ Commande #{$order->ref} récupérée",
+                "{$user->name} a récupéré la commande au comptoir.",
+                $order->store?->user_id,
+                $order->store_id,
+                $order->id
+            );
+
+            if ($order->user_id) {
+                PortalNotification::notify(
+                    'customer',
+                    'delivery_step',
+                    "🛍️ Votre commande #{$order->ref} a été récupérée",
+                    "{$user->name} vient de récupérer votre commande chez {$order->store?->name}.",
+                    $order->user_id,
+                    $order->store_id,
+                    $order->id
+                );
+            }
+
+            return back()->with('success', 'Commande récupérée ! Confirmez le départ vers le client.');
+        }
+
+        if ($status === 'EN_ROUTE_TO_CUSTOMER') {
+            $previous = $order->delivery_status ?? $order->status;
+            $order->update([
+                'status'                  => 'PICKED_UP',
+                'delivery_status'         => 'EN_ROUTE_TO_CUSTOMER',
+                'picked_up_at'            => $order->picked_up_at ?? now(),
+                'departed_to_customer_at' => now(),
+            ]);
+
+            $order->recordHistory(
+                'courier_en_route',
+                "Livreur {$user->name} parti vers le client ({$order->delivery_landmark}).",
+                $user,
+                $previous,
+                'EN_ROUTE_TO_CUSTOMER',
+                $user->id
+            );
+
+            if ($order->user_id) {
+                PortalNotification::notify(
+                    'customer',
+                    'delivery_step',
+                    "🛵 Votre livreur {$user->name} est en route !",
+                    "Livraison vers {$order->delivery_landmark}. Préparez votre code : {$order->delivery_code}.",
+                    $order->user_id,
+                    $order->store_id,
+                    $order->id
+                );
+            }
+
+            return back()->with('success', 'Départ vers le client enregistré !');
+        }
+
+        if ($status === 'ARRIVED_AT_CUSTOMER') {
+            $previous = $order->delivery_status ?? $order->status;
+            $order->update([
+                'status'                 => 'PICKED_UP',
+                'delivery_status'        => 'ARRIVED_AT_CUSTOMER',
+                'arrived_at_customer_at' => now(),
+            ]);
+
+            $order->recordHistory(
+                'courier_arrived_customer',
+                "Livreur {$user->name} arrivé à destination chez le client.",
+                $user,
+                $previous,
+                'ARRIVED_AT_CUSTOMER',
+                $user->id
+            );
+
+            if ($order->user_id) {
+                PortalNotification::notify(
+                    'customer',
+                    'delivery_step',
+                    "🏠 {$user->name} est arrivé à votre adresse !",
+                    "Donnez-lui votre code de confirmation ({$order->delivery_code}) pour finaliser la remise.",
+                    $order->user_id,
+                    $order->store_id,
+                    $order->id
+                );
+            }
+
+            return back()->with('success', 'Arrivée chez le client enregistrée ! Demandez le code de remise.');
         }
 
         if ($status === 'DELIVERED') {
-            $code = $request->input('otp');
+            $code = trim((string) $request->input('otp', ''));
             if ($order->delivery_code && $code !== $order->delivery_code) {
                 return back()->with('warning', 'Code de livraison incorrect. Demandez les 4 chiffres au client.');
             }
 
+            $previous = $order->delivery_status ?? $order->status;
             $order->update([
-                'status'         => 'DELIVERED',
-                'payment_status' => 'paid',
-                'delivered_at'   => now(),
+                'status'          => 'DELIVERED',
+                'delivery_status' => 'DELIVERED',
+                'payment_status'  => 'paid',
+                'delivered_at'    => now(),
             ]);
 
-            return redirect()->route('courier.dashboard')->with('success', "Commande #{$order->ref} livrée avec succès ! Cash encaissé : " . \App\Support\Money::tnd($order->total_millimes));
+            $order->recordHistory(
+                'order_delivered',
+                "Commande #{$order->ref} remise au client par {$user->name}. Livraison : Livrée · Commande : Terminée.",
+                $user,
+                $previous,
+                'DELIVERED',
+                $user->id
+            );
+
+            if ($order->user_id) {
+                PortalNotification::notify(
+                    'customer',
+                    'order_delivered',
+                    "✅ Commande #{$order->ref} livrée !",
+                    "Merci ! Votre livraison par {$user->name} est terminée. Bon appétit !",
+                    $order->user_id,
+                    $order->store_id,
+                    $order->id
+                );
+            }
+
+            PortalNotification::notify(
+                'partner',
+                'order_delivered',
+                "✅ Commande #{$order->ref} livrée au client",
+                "{$user->name} a confirmé la remise de la commande.",
+                $order->store?->user_id,
+                $order->store_id,
+                $order->id
+            );
+
+            return redirect()->route('courier.dashboard')->with('success', "Commande #{$order->ref} livrée et terminée avec succès ! Cash encaissé : " . \App\Support\Money::tnd($order->total_millimes));
         }
 
         return back();
@@ -341,6 +583,13 @@ class CourierController extends Controller
             'description' => 'required|string|max:1000',
         ]);
 
+        if (!empty($validated['order_id'])) {
+            $order = Order::findOrFail($validated['order_id']);
+            if ((int) $order->courier_id !== (int) $user->id) {
+                abort(403, 'Vous ne pouvez signaler un incident que sur vos propres courses.');
+            }
+        }
+
         $incident = OrderIncident::create([
             'courier_id'  => $user->id,
             'order_id'    => $validated['order_id'] ?? null,
@@ -348,6 +597,37 @@ class CourierController extends Controller
             'description' => $validated['description'],
             'status'      => 'open',
         ]);
+
+        if ($incident->order) {
+            $incident->order->recordHistory(
+                'incident_reported',
+                "Incident signalé par {$user->name} ({$incident->type}) : {$incident->description}",
+                $user,
+                $incident->order->delivery_status ?? $incident->order->status,
+                null,
+                $user->id
+            );
+
+            PortalNotification::notify(
+                'partner',
+                'incident',
+                "⚠️ Incident sur #{$incident->order->ref}",
+                "{$user->name} : {$incident->description}",
+                $incident->order->store?->user_id,
+                $incident->order->store_id,
+                $incident->order->id
+            );
+        }
+
+        PortalNotification::notify(
+            'ops',
+            'incident',
+            "🚨 Nouvel incident #{$incident->id}",
+            "{$user->name} ({$incident->type}) : {$incident->description}",
+            null,
+            null,
+            $incident->order_id
+        );
 
         return redirect()->route('courier.incident')->with('success', "Incident #{$incident->id} transmis en direct à l'équipe Ops. Vous serez contacté(e) rapidement.");
     }

@@ -72,7 +72,7 @@
                                     @csrf
                                     <select name="courier_id" class="f" required style="padding:4px 6px;font-size:11.5px;max-width:155px">
                                         <option value="">-- Choisir livreur --</option>
-                                        @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $o->courier_id])
+                                        @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $o->courier_id, 'storeZoneId' => $store->zone_id])
                                     </select>
                                     <button class="btn olive sm" type="submit" style="padding:4px 8px;font-size:11px" title="Envoyer avec ce livreur">🛵 Sortir</button>
                                 </form>

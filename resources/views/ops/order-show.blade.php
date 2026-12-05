@@ -43,9 +43,44 @@
                 </div>
 
                 <div style="display:flex;justify-content:space-between;padding:8px 12px;background:#f9f6f0;border-radius:6px;">
+                    <span><b>Affectation livreur</b></span>
+                    <span class="{{ $order->courier_assigned_at ? '' : 'mut' }}">
+                        {{ $order->courier_assigned_at ? $order->courier_assigned_at->format('d/m/Y H:i:s') : 'En attente' }}
+                    </span>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;padding:8px 12px;background:#f9f6f0;border-radius:6px;">
+                    <span><b>Acceptation par le livreur</b></span>
+                    <span class="{{ $order->courier_accepted_at ? '' : 'mut' }}">
+                        {{ $order->courier_accepted_at ? $order->courier_accepted_at->format('d/m/Y H:i:s') : 'En attente' }}
+                    </span>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;padding:8px 12px;background:#f9f6f0;border-radius:6px;">
+                    <span><b>Arrivée au restaurant</b></span>
+                    <span class="{{ $order->arrived_at_store_at ? '' : 'mut' }}">
+                        {{ $order->arrived_at_store_at ? $order->arrived_at_store_at->format('d/m/Y H:i:s') : 'En attente' }}
+                    </span>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;padding:8px 12px;background:#f9f6f0;border-radius:6px;">
                     <span><b>Prise en charge par le livreur</b></span>
                     <span class="{{ $order->picked_up_at ? '' : 'mut' }}">
                         {{ $order->picked_up_at ? $order->picked_up_at->format('d/m/Y H:i:s') : 'En attente' }}
+                    </span>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;padding:8px 12px;background:#f9f6f0;border-radius:6px;">
+                    <span><b>Départ vers le client</b></span>
+                    <span class="{{ $order->departed_to_customer_at ? '' : 'mut' }}">
+                        {{ $order->departed_to_customer_at ? $order->departed_to_customer_at->format('d/m/Y H:i:s') : 'En attente' }}
+                    </span>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;padding:8px 12px;background:#f9f6f0;border-radius:6px;">
+                    <span><b>Arrivée à destination</b></span>
+                    <span class="{{ $order->arrived_at_customer_at ? '' : 'mut' }}">
+                        {{ $order->arrived_at_customer_at ? $order->arrived_at_customer_at->format('d/m/Y H:i:s') : 'En attente' }}
                     </span>
                 </div>
 
@@ -82,7 +117,7 @@
                                 </div>
                             @endif
                         </div>
-                        <div style="font-weight:600;">{{ \App\Support\Money::tnd($item->total_millimes) }}</div>
+                        <div style="font-weight:600;">{{ \App\Support\Money::tnd($item->line_total_millimes) }}</div>
                     </div>
                 @endforeach
             </div>
@@ -124,6 +159,30 @@
                 </div>
             </x-card>
         @endif
+
+        {{-- Journal complet de traçabilité --}}
+        <x-card>
+            <h2>📜 Journal complet & Traçabilité ({{ $order->histories->count() }})</h2>
+            @if($order->histories->isNotEmpty())
+                <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+                    @foreach($order->histories as $hist)
+                        <div style="display:flex;justify-content:space-between;gap:12px;padding:8px 10px;background:#f9f6f0;border-radius:8px;font-size:0.85rem;">
+                            <div>
+                                <div>{{ $hist->description }}</div>
+                                <div class="mut" style="font-size:0.78rem;margin-top:2px;">
+                                    Action : <code>{{ $hist->action }}</code>
+                                    @if($hist->actor) · Par : <b>{{ $hist->actor->name }}</b> ({{ $hist->actor_role }})@endif
+                                    @if($hist->courier) · Livreur : <b>{{ $hist->courier->name }}</b>@endif
+                                </div>
+                            </div>
+                            <span class="mut" style="white-space:nowrap;">{{ $hist->created_at->format('d/m/Y H:i:s') }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            @else
+                <p class="mut" style="margin-top:8px;">Aucune opération enregistrée dans l'historique détaillé pour cette commande.</p>
+            @endif
+        </x-card>
     </div>
 
     {{-- Colonne Droite : Coordonnées, Assignation & Actions d'intervention --}}

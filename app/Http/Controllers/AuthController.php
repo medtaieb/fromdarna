@@ -29,12 +29,12 @@ class AuthController extends Controller
     public function customerLogin(Request $request)
     {
         $validated = $request->validate([
-            'name'  => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:100'],
             'phone' => ['required', 'string', 'min:8', 'max:20'],
         ], [
-            'name.required'  => 'Veuillez indiquer votre nom et prénom.',
+            'name.required' => 'Veuillez indiquer votre nom et prénom.',
             'phone.required' => 'Veuillez saisir votre numéro de téléphone.',
-            'phone.min'      => 'Le numéro de téléphone doit comporter au moins 8 chiffres.',
+            'phone.min' => 'Le numéro de téléphone doit comporter au moins 8 chiffres.',
         ]);
 
         // Nettoyage et normalisation du numéro au format international tunisien (+216XXXXXXXX)
@@ -69,9 +69,9 @@ class AuthController extends Controller
             }
         } else {
             $user = User::create([
-                'name'   => $validated['name'],
-                'phone'  => $rawPhone,
-                'role'   => 'customer',
+                'name' => $validated['name'],
+                'phone' => $rawPhone,
+                'role' => 'customer',
                 'status' => 'active',
             ]);
         }
@@ -184,28 +184,28 @@ class AuthController extends Controller
         }
 
         $validated = $request->validate([
-            'name'                  => 'required|string|max:100',
-            'email'                 => 'required|email|max:100|unique:users,email',
-            'phone'                 => 'required|string|max:20|unique:users,phone',
-            'password'              => 'required|string|min:6|confirmed',
+            'name' => 'required|string|max:100',
+            'email' => 'required|email|max:100|unique:users,email',
+            'phone' => 'required|string|max:20|unique:users,phone',
+            'password' => 'required|string|min:6|confirmed',
         ], [
-            'name.required'         => 'Veuillez renseigner votre nom complet.',
-            'email.required'        => 'L\'adresse email est obligatoire.',
-            'email.unique'          => 'Cet email est déjà utilisé.',
-            'phone.required'        => 'Le numéro de téléphone est obligatoire.',
-            'phone.unique'          => 'Ce numéro de téléphone est déjà utilisé.',
-            'password.required'     => 'Le mot de passe est obligatoire.',
-            'password.min'          => 'Le mot de passe doit comporter au moins 6 caractères.',
-            'password.confirmed'    => 'La confirmation du mot de passe ne correspond pas.',
+            'name.required' => 'Veuillez renseigner votre nom complet.',
+            'email.required' => 'L\'adresse email est obligatoire.',
+            'email.unique' => 'Cet email est déjà utilisé.',
+            'phone.required' => 'Le numéro de téléphone est obligatoire.',
+            'phone.unique' => 'Ce numéro de téléphone est déjà utilisé.',
+            'password.required' => 'Le mot de passe est obligatoire.',
+            'password.min' => 'Le mot de passe doit comporter au moins 6 caractères.',
+            'password.confirmed' => 'La confirmation du mot de passe ne correspond pas.',
         ]);
 
         $admin = User::create([
-            'name'     => $validated['name'],
-            'email'    => $validated['email'],
-            'phone'    => $validated['phone'],
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'],
             'password' => Hash::make($validated['password']),
-            'role'     => 'admin',
-            'status'   => 'active',
+            'role' => 'admin',
+            'status' => 'active',
         ]);
 
         Auth::login($admin, true);
@@ -283,10 +283,10 @@ class AuthController extends Controller
     public function courierLogin(Request $request)
     {
         $validated = $request->validate([
-            'login'    => ['required', 'string', 'max:120'],
+            'login' => ['required', 'string', 'max:120'],
             'password' => ['required', 'string'],
         ], [
-            'login.required'    => 'Veuillez saisir votre numéro de téléphone ou adresse email.',
+            'login.required' => 'Veuillez saisir votre numéro de téléphone ou adresse email.',
             'password.required' => 'Veuillez saisir votre mot de passe.',
         ]);
 
@@ -340,9 +340,9 @@ class AuthController extends Controller
             $courier->courierLocation()->updateOrCreate(
                 ['user_id' => $courier->id],
                 [
-                    'latitude'     => $courier->courierLocation?->latitude ?? 36.6175,
-                    'longitude'    => $courier->courierLocation?->longitude ?? 10.4990,
-                    'is_online'    => true,
+                    'latitude' => $courier->courierLocation?->latitude ?? 36.6175,
+                    'longitude' => $courier->courierLocation?->longitude ?? 10.4990,
+                    'is_online' => true,
                     'last_ping_at' => now(),
                 ]
             );

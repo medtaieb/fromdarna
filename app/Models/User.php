@@ -135,46 +135,86 @@ class User extends Authenticatable
 
     /**
      * Retourne le statut de disponibilité du livreur pour l'affichage restaurant / ops
+     * Vérifie le statut Disponible, la zone de livraison, le plafond cash et les courses actives.
      */
-    public function courierAvailabilityMeta(): array
+    public function courierAvailabilityMeta(?int $storeZoneId = null): array
     {
         $isOnline = (bool) ($this->courierLocation?->is_online);
         $activeCourses = isset($this->active_courses_count)
             ? (int) $this->active_courses_count
             : $this->assignedOrders()->whereIn('status', ['ACCEPTED', 'READY', 'PICKED_UP'])->count();
+        $cashExceeded = $this->isCashLimitExceeded();
 
-        if ($isOnline && $activeCourses === 0) {
+        $appZone = $this->courierApplication?->zone;
+        $courierZoneId = $this->courierApplication?->zone_id;
+        $zoneMismatch = $storeZoneId !== null && $courierZoneId !== null && (int) $courierZoneId !== (int) $storeZoneId;
+
+        if ($cashExceeded) {
             return [
-                'code'   => 'ready',
-                'icon'   => '🟢',
-                'label'  => 'Disponible (Prêt)',
-                'short'  => '🟢 Disponible',
-                'badge'  => 'g',
-                'rank'   => 1,
-                'active' => 0,
+                'code'     => 'blocked_cash',
+                'eligible' => false,
+                'icon'     => '🔴',
+                'label'    => 'Plafond cash atteint',
+                'short'    => '🔴 Plafond cash',
+                'badge'    => 'r',
+                'rank'     => 4,
+                'active'   => $activeCourses,
+                'zone'     => $appZone?->name,
             ];
         }
 
         if ($activeCourses > 0) {
             return [
-                'code'   => 'busy',
-                'icon'   => '🟡',
-                'label'  => "En course ({$activeCourses})",
-                'short'  => "🟡 En course ({$activeCourses})",
-                'badge'  => 'o',
-                'rank'   => 2,
-                'active' => $activeCourses,
+                'code'     => 'busy',
+                'eligible' => false,
+                'icon'     => '🟡',
+                'label'    => "En course ({$activeCourses})",
+                'short'    => "🟡 En course ({$activeCourses})",
+                'badge'    => 'o',
+                'rank'     => 2,
+                'active'   => $activeCourses,
+                'zone'     => $appZone?->name,
+            ];
+        }
+
+        if ($zoneMismatch) {
+            return [
+                'code'     => 'wrong_zone',
+                'eligible' => false,
+                'icon'     => '📍',
+                'label'    => 'Zone : ' . ($appZone?->name ?? 'Autre'),
+                'short'    => '📍 Autre zone',
+                'badge'    => 'x',
+                'rank'     => 3,
+                'active'   => 0,
+                'zone'     => $appZone?->name,
+            ];
+        }
+
+        if ($isOnline) {
+            return [
+                'code'     => 'ready',
+                'eligible' => true,
+                'icon'     => '🟢',
+                'label'    => 'Disponible (Prêt)',
+                'short'    => '🟢 Disponible',
+                'badge'    => 'g',
+                'rank'     => 1,
+                'active'   => 0,
+                'zone'     => $appZone?->name,
             ];
         }
 
         return [
-            'code'   => 'offline',
-            'icon'   => '⚪',
-            'label'  => 'Hors ligne',
-            'short'  => '⚪ Hors ligne',
-            'badge'  => 'x',
-            'rank'   => 3,
-            'active' => 0,
+            'code'     => 'offline',
+            'eligible' => false,
+            'icon'     => '⚪',
+            'label'    => 'Hors ligne',
+            'short'    => '⚪ Hors ligne',
+            'badge'    => 'x',
+            'rank'     => 3,
+            'active'   => 0,
+            'zone'     => $appZone?->name,
         ];
     }
 

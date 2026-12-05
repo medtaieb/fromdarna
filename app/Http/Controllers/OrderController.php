@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\PortalNotification;
 use App\Models\Product;
 use App\Models\Store;
 use Illuminate\Http\Request;
@@ -240,6 +241,25 @@ class OrderController extends Controller
             // Vider le panier après commande
             CartItem::where('session_id', $request->session()->getId())->delete();
 
+            // Traçabilité & Notification automatique au restaurant
+            $order->recordHistory(
+                'order_placed',
+                "Commande #{$order->ref} créée par le client et transmise à {$store->name} (" . \App\Support\Money::tnd($total) . ").",
+                Auth::user(),
+                null,
+                'PLACED'
+            );
+
+            PortalNotification::notify(
+                'partner',
+                'new_order',
+                "🔔 Nouvelle commande #{$order->ref}",
+                "Client : " . (Auth::user()?->name ?? 'Client') . " · Total : " . \App\Support\Money::tnd($total) . ". À confirmer en cuisine.",
+                $store->user_id,
+                $store->id,
+                $order->id
+            );
+
             return $order;
         });
 
@@ -261,20 +281,117 @@ class OrderController extends Controller
                 ->where('user_id', $user->id)
                 ->latest()
                 ->paginate(10);
+
+            $notifications = PortalNotification::where('audience', 'customer')
+                ->where('user_id', $user->id)
+                ->where('is_read', false)
+                ->latest()
+                ->take(5)
+                ->get();
         } else {
             $orders = collect();
+            $notifications = collect();
         }
 
-        return view('customer.orders', compact('orders'));
+        return view('customer.orders', compact('orders', 'notifications'));
     }
 
     /**
-     * Détail d'une commande
+     * Détail d'une commande (vérifie l'autorisation client)
      */
     public function orderShow(Order $order)
     {
-        $order->load(['store.zone', 'zone', 'items.product', 'courier.courierLocation']);
-        return view('customer.order-show', compact('order'));
+        $user = Auth::user();
+        if ($order->user_id && (!$user || ((int) $user->id !== (int) $order->user_id && !$user->isOps()))) {
+            abort(403, 'Vous n\'êtes pas autorisé à consulter cette commande.');
+        }
+
+        $order->load([
+            'store.zone',
+            'zone',
+            'items.product',
+            'courier.courierLocation',
+            'histories.actor',
+            'histories.courier',
+            'cancelledBy',
+        ]);
+
+        $notifications = $user
+            ? PortalNotification::where('audience', 'customer')
+                ->where('user_id', $user->id)
+                ->where('order_id', $order->id)
+                ->where('is_read', false)
+                ->latest()
+                ->get()
+            : collect();
+
+        return view('customer.order-show', compact('order', 'notifications'));
+    }
+
+    /**
+     * Annulation de commande par le client avant expédition
+     */
+    public function cancelOrder(Request $request, Order $order)
+    {
+        $user = Auth::user();
+        if (!$user || (int) $order->user_id !== (int) $user->id) {
+            abort(403, 'Vous ne pouvez annuler que vos propres commandes.');
+        }
+
+        if (!$order->canCustomerCancel()) {
+            return back()->with('warning', 'Cette commande ne peut plus être annulée car elle est déjà en cours de livraison ou terminée.');
+        }
+
+        $validated = $request->validate([
+            'reason' => 'nullable|string|max:255',
+        ]);
+
+        $reason = trim((string) ($validated['reason'] ?? '')) ?: 'Annulée par le client';
+        $previousStatus = $order->status;
+        $previousCourierId = $order->courier_id;
+
+        $order->update([
+            'status'              => 'CANCELLED',
+            'delivery_status'     => null,
+            'courier_id'          => null,
+            'cancelled_at'        => now(),
+            'cancelled_by'        => $user->id,
+            'cancellation_reason' => $reason,
+        ]);
+
+        $order->recordHistory(
+            'order_cancelled',
+            "Commande annulée par le client ({$reason}).",
+            $user,
+            $previousStatus,
+            'CANCELLED',
+            $previousCourierId,
+            ['reason' => $reason]
+        );
+
+        PortalNotification::notify(
+            'partner',
+            'order_cancelled',
+            "❌ Commande #{$order->ref} annulée par le client",
+            "Motif : {$reason}",
+            $order->store?->user_id,
+            $order->store_id,
+            $order->id
+        );
+
+        if ($previousCourierId) {
+            PortalNotification::notify(
+                'courier',
+                'order_cancelled',
+                "❌ Mission #{$order->ref} annulée",
+                "Le client a annulé cette commande ({$reason}).",
+                $previousCourierId,
+                $order->store_id,
+                $order->id
+            );
+        }
+
+        return redirect()->route('orders.show', $order->id)->with('info', "Commande #{$order->ref} annulée.");
     }
 
     /**
@@ -282,12 +399,20 @@ class OrderController extends Controller
      */
     public function liveTracking(Order $order)
     {
+        $user = Auth::user();
+        if ($order->user_id && (!$user || ((int) $user->id !== (int) $order->user_id && !$user->isOps()))) {
+            abort(403);
+        }
+
         $order->load(['store', 'courier.courierLocation']);
 
         return response()->json([
-            'status'       => $order->status,
-            'status_label' => $order->statusLabel(),
-            'status_badge' => $order->statusBadgeType(),
+            'status'                => $order->status,
+            'status_label'          => $order->statusLabel(),
+            'status_badge'          => $order->statusBadgeType(),
+            'delivery_status'       => $order->delivery_status,
+            'delivery_status_label' => $order->deliveryStatusLabel(),
+            'rejection_reason'      => $order->rejection_reason ?? $order->cancellation_reason,
             'store' => [
                 'name' => $order->store->name,
                 'lat'  => (float)($order->store->latitude ?? 36.6175),

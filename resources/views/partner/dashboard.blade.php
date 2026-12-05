@@ -106,6 +106,32 @@
 
 @if(session('success'))<div class="flash ok" role="alert">{{ session('success') }}</div>@endif
 @if(session('info'))<div class="flash info" role="alert">{{ session('info') }}</div>@endif
+@if(session('warning'))<div class="flash warn" role="alert">{{ session('warning') }}</div>@endif
+
+@if(isset($notifications) && $notifications->isNotEmpty())
+    <x-card style="margin-bottom:14px;border-left:4px solid var(--rust);background:#FFFDF8">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h2 style="margin:0;font-size:16px">🔔 Notifications récentes ({{ $notifications->count() }})</h2>
+            <form method="POST" action="{{ route('notifications.readAll') }}">
+                @csrf
+                <button class="btn ghost sm" type="submit">Tout marquer comme lu</button>
+            </form>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+            @foreach($notifications as $notif)
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 10px;background:#fff;border:1px solid var(--line);border-radius:8px;font-size:12.5px">
+                    <div>
+                        <strong>{{ $notif->title }}</strong> — {{ $notif->body }}
+                        <span class="mut">({{ $notif->created_at->diffForHumans() }})</span>
+                    </div>
+                    @if($notif->order_id)
+                        <a href="{{ route('partner.orders.show', $notif->order_id) }}" class="btn sm ghost">Voir</a>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+    </x-card>
+@endif
 
 {{-- ── Statistiques du jour en direct ── --}}
 <div class="kitchen-stats">
@@ -137,24 +163,25 @@
 
 {{-- ── 0. LIVREURS PRÉSENTS & DISPONIBLES ("MAJOUDIN 7ADHER") ── --}}
 @php
-    $readyCouriersCount = $activeCouriers->filter(fn($c) => $c->courierAvailabilityMeta()['code'] === 'ready')->count();
+    $fleetList = $fleetCouriers ?? $activeCouriers;
+    $readyCouriersCount = $activeCouriers->count();
 @endphp
 <x-card style="margin-bottom:18px;border-left:4px solid var(--olive);">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
         <div>
             <h2 style="margin:0;font-size:17px">🛵 Livreurs disponibles pour vos commandes</h2>
             <div class="mut" style="font-size:12.5px;margin-top:2px">
-                <strong>{{ $readyCouriersCount }}</strong> livreur(s) prêt(s) maintenant · <strong>{{ $activeCouriers->count() }}</strong> actif(s) sur le réseau
+                <strong>{{ $readyCouriersCount }}</strong> livreur(s) éligible(s) prêt(s) maintenant · <strong>{{ $fleetList->count() }}</strong> actif(s) sur le réseau
             </div>
         </div>
         <a href="{{ route('partner.couriers') }}" class="btn ghost sm">Voir toute la flotte →</a>
     </div>
 
-    @if($activeCouriers->isNotEmpty())
+    @if($fleetList->isNotEmpty())
         <div style="display:flex;gap:10px;flex-wrap:wrap">
-            @foreach($activeCouriers as $cr)
-                @php $meta = $cr->courierAvailabilityMeta(); @endphp
-                <div style="display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:{{ $meta['code'] === 'ready' ? '#F3F8F1' : '#FAF8F5' }};font-size:12.5px">
+            @foreach($fleetList as $cr)
+                @php $meta = $cr->courierAvailabilityMeta($store->zone_id); @endphp
+                <div style="display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:{{ $meta['eligible'] ? '#F3F8F1' : '#FAF8F5' }};opacity:{{ $meta['eligible'] ? '1' : '0.75' }};font-size:12.5px">
                     <span>{{ $meta['icon'] }}</span>
                     <div>
                         <div style="font-weight:700;color:var(--tx)">{{ $cr->name }}</div>
@@ -166,7 +193,7 @@
             @endforeach
         </div>
     @else
-        <div class="mut" style="font-size:13px">Aucun livreur actif pour le moment. L'administrateur peut activer les livreurs depuis la console Ops.</div>
+        <div class="mut" style="font-size:13px">Aucun livreur actif pour le moment.</div>
     @endif
 </x-card>
 
@@ -222,7 +249,7 @@
                     </select>
                     <select name="courier_id" class="f" style="padding:6px 8px;font-size:13px;border-radius:8px">
                         <option value="">🛵 Livreur disponible (facultatif)</option>
-                        @include('partner.partials.courier-options', ['couriers' => $activeCouriers])
+                        @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'storeZoneId' => $store->zone_id])
                     </select>
                     <button class="btn olive" type="submit" style="font-weight:700">
                         ✓ Confirmer la commande
@@ -302,7 +329,7 @@
                         @csrf
                         <select name="courier_id" class="f" required style="flex:1;padding:6px 8px;font-size:12.5px;font-weight:600">
                             <option value="">-- Sélectionner livreur --</option>
-                            @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $ord->courier_id])
+                            @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $ord->courier_id, 'storeZoneId' => $store->zone_id])
                         </select>
                         <button class="btn olive sm" type="submit" style="white-space:nowrap;font-weight:700">
                             🛵 Envoyer avec ce livreur

@@ -76,27 +76,70 @@
 
     <div class="stack">
         <x-card>
-            <h2>Progression de la course</h2>
+            <h2>Progression de la livraison</h2>
             @php
+                $dStatus = $order?->delivery_status;
                 $statusIndex = 0;
-                if ($order?->status === 'ACCEPTED')  $statusIndex = 1;
-                if ($order?->status === 'READY')     $statusIndex = 2;
-                if ($order?->status === 'PICKED_UP') $statusIndex = 3;
-                if ($order?->status === 'DELIVERED') $statusIndex = 4;
+                if ($dStatus === 'ASSIGNED')             $statusIndex = 1;
+                if ($dStatus === 'ARRIVED_AT_STORE')     $statusIndex = 2;
+                if ($dStatus === 'PICKED_UP' || $order?->status === 'PICKED_UP') $statusIndex = 3;
+                if ($dStatus === 'EN_ROUTE_TO_CUSTOMER') $statusIndex = 4;
+                if ($dStatus === 'ARRIVED_AT_CUSTOMER')  $statusIndex = 5;
+                if ($order?->status === 'DELIVERED')     $statusIndex = 6;
             @endphp
             <x-timeline :current="$statusIndex" :steps="[
-                ['Course reçue', 'Assignée au livreur.'],
-                ['En route vers restaurant', $order?->store->name ?? 'Retrait'],
-                ['Prête au comptoir', 'Vérifiez le ticket et les sacs scellés.'],
-                ['En route vers le client', $order?->delivery_city . ' · ' . $order?->delivery_landmark],
-                ['Livrée', 'Code client validé & cash encaissé.'],
+                ['Mission affectée', $order?->courier_assigned_at ? $order->courier_assigned_at->format('H:i') : 'En attente'],
+                ['Acceptée par le livreur', $order?->courier_accepted_at ? $order->courier_accepted_at->format('H:i') : 'À confirmer'],
+                ['Arrivé au restaurant', $order?->arrived_at_store_at ? $order->arrived_at_store_at->format('H:i') : ($order?->store->name ?? 'Retrait')],
+                ['Commande récupérée', $order?->picked_up_at ? $order->picked_up_at->format('H:i') : 'Au comptoir'],
+                ['Départ vers le client', $order?->departed_to_customer_at ? $order->departed_to_customer_at->format('H:i') : ($order?->delivery_city ?? 'En route')],
+                ['Arrivé à destination', $order?->arrived_at_customer_at ? $order->arrived_at_customer_at->format('H:i') : ($order?->delivery_landmark ?? 'Client')],
+                ['Livrée / Terminée', $order?->delivered_at ? $order->delivered_at->format('H:i') : 'Code client & cash'],
             ]" />
         </x-card>
 
-        @if($order && $order->status !== 'DELIVERED')
-            @if($order->status !== 'PICKED_UP')
+        @if(!$order)
+            <x-card>
+                <div style="text-align:center;padding:18px">
+                    <span style="font-size:32px">🛵</span>
+                    <h3>Aucune livraison affectée actuellement</h3>
+                    <p class="mut">Dès qu'un restaurant vous affecte une course, vous pourrez la suivre étape par étape ici.</p>
+                    <x-btn :href="route('courier.dashboard')" style="margin-top:10px">Retour au tableau de bord</x-btn>
+                </div>
+            </x-card>
+        @elseif($order->status !== 'DELIVERED')
+            @php $dStatus = $order->delivery_status; @endphp
+
+            @if(!$dStatus || $dStatus === 'PENDING_COURIER')
                 <x-card>
-                    <h2>Étape suivante</h2>
+                    <h2>Prise en charge de la mission</h2>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                        <form method="POST" action="{{ route('courier.order.status', $order) }}" style="flex:1">
+                            @csrf
+                            <input type="hidden" name="status" value="COURIER_ACCEPT">
+                            <button class="btn olive block glow" type="submit">✓ Accepter la mission (« Affectée »)</button>
+                        </form>
+                        <form method="POST" action="{{ route('courier.order.status', $order) }}">
+                            @csrf
+                            <input type="hidden" name="status" value="COURIER_REFUSE">
+                            <button class="btn ghost" style="color:#C41317" type="submit" onclick="return confirm('Refuser cette mission ?')">✕ Refuser</button>
+                        </form>
+                    </div>
+                </x-card>
+            @elseif($dStatus === 'ASSIGNED')
+                <x-card>
+                    <h2>Étape 1 · Arrivée au restaurant</h2>
+                    <form method="POST" action="{{ route('courier.order.status', $order) }}">
+                        @csrf
+                        <input type="hidden" name="status" value="ARRIVED_AT_STORE">
+                        <button class="btn olive block glow" type="submit">
+                            📍 Je suis arrivé au restaurant ({{ $order->store->name }})
+                        </button>
+                    </form>
+                </x-card>
+            @elseif($dStatus === 'ARRIVED_AT_STORE')
+                <x-card>
+                    <h2>Étape 2 · Récupération au comptoir</h2>
                     <form method="POST" action="{{ route('courier.order.status', $order) }}">
                         @csrf
                         <input type="hidden" name="status" value="PICKED_UP">
@@ -105,16 +148,38 @@
                         </button>
                     </form>
                 </x-card>
+            @elseif($dStatus === 'PICKED_UP')
+                <x-card>
+                    <h2>Étape 3 · Départ vers le client</h2>
+                    <form method="POST" action="{{ route('courier.order.status', $order) }}">
+                        @csrf
+                        <input type="hidden" name="status" value="EN_ROUTE_TO_CUSTOMER">
+                        <button class="btn olive block glow" type="submit">
+                            🛵 Départ vers le client ({{ $order->delivery_landmark }})
+                        </button>
+                    </form>
+                </x-card>
+            @elseif($dStatus === 'EN_ROUTE_TO_CUSTOMER')
+                <x-card>
+                    <h2>Étape 4 · Arrivée chez le client</h2>
+                    <form method="POST" action="{{ route('courier.order.status', $order) }}">
+                        @csrf
+                        <input type="hidden" name="status" value="ARRIVED_AT_CUSTOMER">
+                        <button class="btn olive block glow" type="submit">
+                            🏠 Je suis arrivé à destination
+                        </button>
+                    </form>
+                </x-card>
             @else
                 <x-card>
-                    <h2>Remise au client</h2>
+                    <h2>Étape finale · Confirmation de remise</h2>
                     <form method="POST" action="{{ route('courier.order.status', $order) }}" class="stack">
                         @csrf
                         <input type="hidden" name="status" value="DELIVERED">
                         <x-field label="Code de livraison donné par le client *" name="otp" placeholder="4 chiffres (ex: {{ $order->delivery_code }})" inputmode="numeric" required />
                         <div class="sum t"><span>Cash à encaisser</span><span>{{ \App\Support\Money::tnd($order->total_millimes) }}</span></div>
                         <button class="btn block glow grad-animate" type="submit">
-                            ✅ Valider le code et terminer la livraison
+                            ✅ Confirmer la remise et terminer la livraison
                         </button>
                     </form>
                 </x-card>
@@ -123,7 +188,7 @@
             <x-card>
                 <div style="text-align:center;padding:18px">
                     <span style="font-size:36px">🎉</span>
-                    <h3>Course terminée et encaissée</h3>
+                    <h3>Course livrée et commande terminée</h3>
                     <x-btn :href="route('courier.dashboard')" style="margin-top:10px">Retour au tableau de bord</x-btn>
                 </div>
             </x-card>

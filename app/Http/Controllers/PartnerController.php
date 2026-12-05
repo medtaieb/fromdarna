@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Order;
+use App\Models\PortalNotification;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
@@ -28,24 +29,101 @@ class PartnerController extends Controller
     }
 
     /**
-     * Liste des livreurs actifs triés par disponibilité (🟢 Prêt -> 🟡 En course -> ⚪ Hors ligne)
+     * Liste complète de la flotte des livreurs triés par disponibilité pour ce restaurant
      */
-    protected function getActiveCouriersWithAvailability()
+    protected function getFleetCouriersForStore(Store $store)
     {
+        $storeZoneId = $store->zone_id;
+
         return User::where('role', 'courier')
             ->where('status', 'active')
-            ->with('courierLocation')
+            ->with(['courierLocation', 'courierApplication.zone'])
             ->withCount([
                 'assignedOrders as active_courses_count' => function ($q) {
                     $q->whereIn('status', ['ACCEPTED', 'READY', 'PICKED_UP']);
                 },
             ])
             ->get()
-            ->sortBy(function ($courier) {
-                $meta = $courier->courierAvailabilityMeta();
+            ->sortBy(function ($courier) use ($storeZoneId) {
+                $meta = $courier->courierAvailabilityMeta($storeZoneId);
                 return sprintf('%d-%s', $meta['rank'], mb_strtolower($courier->name));
             })
             ->values();
+    }
+
+    /**
+     * Uniquement les livreurs éligibles (disponibles, bonne zone, pas de course incompatible, sous plafond)
+     */
+    protected function getEligibleCouriersForStore(Store $store)
+    {
+        return $this->getFleetCouriersForStore($store)
+            ->filter(fn($courier) => $courier->courierAvailabilityMeta($store->zone_id)['eligible'])
+            ->values();
+    }
+
+    /**
+     * Vérifie côté serveur qu'un livreur peut être affecté à cette commande
+     */
+    protected function validateCourierEligibility(User $courier, Store $store, ?Order $order = null): ?string
+    {
+        if ($courier->role !== 'courier' || $courier->status !== 'active') {
+            return 'Ce compte livreur n\'est pas actif.';
+        }
+
+        if ($order && (int) $order->courier_id === (int) $courier->id) {
+            return null;
+        }
+
+        $meta = $courier->courierAvailabilityMeta($store->zone_id);
+        if (!$meta['eligible']) {
+            return "Livreur « {$courier->name} » indisponible pour cette affectation ({$meta['label']}).";
+        }
+
+        return null;
+    }
+
+    /**
+     * Enregistre l'affectation du livreur sur la commande, journalise et notifie le livreur + client
+     */
+    protected function applyCourierAssignment(Order $order, User $courier, ?User $actor): void
+    {
+        $previousStatus = $order->delivery_status ?? $order->status;
+        $order->update([
+            'courier_id'          => $courier->id,
+            'delivery_status'     => 'PENDING_COURIER',
+            'courier_assigned_at' => now(),
+        ]);
+
+        $order->recordHistory(
+            'courier_assigned',
+            "Livreur {$courier->name} ({$courier->phone}) affecté à la commande #{$order->ref} par le restaurant.",
+            $actor,
+            $previousStatus,
+            'PENDING_COURIER',
+            $courier->id
+        );
+
+        PortalNotification::notify(
+            'courier',
+            'courier_assigned',
+            "🛵 Nouvelle mission : #{$order->ref}",
+            "{$order->store->name} vous a affecté une livraison vers {$order->delivery_city} ({$order->delivery_landmark}) · Total : " . Money::tnd($order->total_millimes),
+            $courier->id,
+            $order->store_id,
+            $order->id
+        );
+
+        if ($order->user_id) {
+            PortalNotification::notify(
+                'customer',
+                'courier_assigned',
+                "🛵 Livreur affecté à votre commande #{$order->ref}",
+                "Le restaurant a sélectionné {$courier->name} pour votre livraison.",
+                $order->user_id,
+                $order->store_id,
+                $order->id
+            );
+        }
     }
 
     /**
@@ -68,6 +146,8 @@ class PartnerController extends Controller
                 'todayCommission'  => 0,
                 'todayNet'         => 0,
                 'activeCouriers'   => collect(),
+                'fleetCouriers'    => collect(),
+                'notifications'    => collect(),
             ]);
         }
 
@@ -118,8 +198,16 @@ class PartnerController extends Controller
         $todayCommission = (int) round($todayRevenue * $commissionRate);
         $todayNet = $todayRevenue - $todayCommission;
 
-        // Livreurs actifs triés par disponibilité pour le restaurant
-        $activeCouriers = $this->getActiveCouriersWithAvailability();
+        // Livreurs éligibles pour sélection + vue complète de la flotte
+        $fleetCouriers = $this->getFleetCouriersForStore($store);
+        $activeCouriers = $fleetCouriers->filter(fn($c) => $c->courierAvailabilityMeta($store->zone_id)['eligible'])->values();
+
+        $notifications = PortalNotification::where('audience', 'partner')
+            ->where('store_id', $store->id)
+            ->where('is_read', false)
+            ->latest()
+            ->take(6)
+            ->get();
 
         return view('partner.dashboard', compact(
             'store',
@@ -132,7 +220,9 @@ class PartnerController extends Controller
             'todayRevenue',
             'todayCommission',
             'todayNet',
-            'activeCouriers'
+            'activeCouriers',
+            'fleetCouriers',
+            'notifications'
         ));
     }
 
@@ -164,7 +254,7 @@ class PartnerController extends Controller
         }
 
         $orders = $query->latest()->paginate(15)->withQueryString();
-        $activeCouriers = $this->getActiveCouriersWithAvailability();
+        $activeCouriers = $this->getEligibleCouriersForStore($store);
 
         return view('partner.orders', compact('store', 'orders', 'filter', 'activeCouriers'));
     }
@@ -179,14 +269,14 @@ class PartnerController extends Controller
             return redirect()->route('partner.dashboard')->with('info', 'Aucun restaurant actif associé.');
         }
 
-        $order = Order::with(['items.product', 'user', 'courier'])
+        $order = Order::with(['items.product', 'user', 'courier', 'histories.actor', 'histories.courier', 'incidents'])
             ->where('store_id', $store->id)
             ->where(function ($q) use ($id) {
                 $q->where('id', $id)->orWhere('ref', 'like', "%{$id}%");
             })
             ->firstOrFail();
 
-        $activeCouriers = $this->getActiveCouriersWithAvailability();
+        $activeCouriers = $this->getEligibleCouriersForStore($store);
 
         return view('partner.order-show', compact('store', 'order', 'activeCouriers'));
     }
@@ -204,22 +294,46 @@ class PartnerController extends Controller
         $prepMinutes = (int) $request->input('prep_minutes', 15);
         if ($prepMinutes < 5) $prepMinutes = 15;
 
-        $data = [
+        $selectedCourier = null;
+        if ($request->filled('courier_id')) {
+            $selectedCourier = User::with(['courierLocation', 'courierApplication'])->findOrFail($request->input('courier_id'));
+            if ($err = $this->validateCourierEligibility($selectedCourier, $store, $order)) {
+                return back()->with('warning', $err);
+            }
+        }
+
+        $previousStatus = $order->status;
+        $order->update([
             'status'      => 'ACCEPTED',
             'accepted_at' => now(),
             'ready_at'    => now()->addMinutes($prepMinutes),
-        ];
+        ]);
 
-        if ($request->filled('courier_id')) {
-            $courier = User::where('role', 'courier')
-                ->where('status', 'active')
-                ->findOrFail($request->input('courier_id'));
-            $data['courier_id'] = $courier->id;
+        $order->recordHistory(
+            'order_accepted',
+            "Commande #{$order->ref} acceptée par le restaurant (préparation estimée : {$prepMinutes} min).",
+            Auth::user(),
+            $previousStatus,
+            'ACCEPTED'
+        );
+
+        if ($order->user_id) {
+            PortalNotification::notify(
+                'customer',
+                'order_accepted',
+                "👨‍🍳 Commande #{$order->ref} acceptée",
+                "{$store->name} prépare votre commande (prête dans environ {$prepMinutes} min).",
+                $order->user_id,
+                $store->id,
+                $order->id
+            );
         }
 
-        $order->update($data);
-        $order->load('courier');
+        if ($selectedCourier) {
+            $this->applyCourierAssignment($order, $selectedCourier, Auth::user());
+        }
 
+        $order->load('courier');
         $courierName = $order->courier?->name;
         $courierMsg = $courierName ? " · Livreur assigné : {$courierName}" : "";
 
@@ -227,7 +341,7 @@ class PartnerController extends Controller
     }
 
     /**
-     * Affecter manuellement un livreur à une commande
+     * Affecter manuellement un livreur disponible à une commande
      */
     public function assignCourier(Request $request, Order $order)
     {
@@ -242,17 +356,18 @@ class PartnerController extends Controller
             'courier_id.required' => 'Veuillez sélectionner un livreur.',
         ]);
 
-        $courier = User::where('role', 'courier')
-            ->where('status', 'active')
-            ->findOrFail($validated['courier_id']);
+        $courier = User::with(['courierLocation', 'courierApplication'])->findOrFail($validated['courier_id']);
+        if ($err = $this->validateCourierEligibility($courier, $store, $order)) {
+            return back()->with('warning', $err);
+        }
 
-        $order->update(['courier_id' => $courier->id]);
+        $this->applyCourierAssignment($order, $courier, Auth::user());
 
-        return back()->with('success', "Livreur « {$courier->name} » assigné à la commande #{$order->ref}.");
+        return back()->with('success', "Livreur « {$courier->name} » affecté à la commande #{$order->ref} et notifié pour prise en charge.");
     }
 
     /**
-     * Expédier la commande au client en indiquant le livreur (Sortir pour livraison)
+     * Affecter le livreur et lui notifier la mission (sans sauter son acceptation ni la récupération)
      */
     public function dispatchOrder(Request $request, Order $order)
     {
@@ -264,24 +379,36 @@ class PartnerController extends Controller
         $validated = $request->validate([
             'courier_id' => 'required|exists:users,id',
         ], [
-            'courier_id.required' => 'Veuillez sélectionner le livreur qui effectuera la livraison.',
+            'courier_id.required' => 'Veuillez sélectionner le livreur disponible pour cette livraison.',
         ]);
 
-        $courier = User::where('role', 'courier')
-            ->where('status', 'active')
-            ->findOrFail($validated['courier_id']);
+        $courier = User::with(['courierLocation', 'courierApplication'])->findOrFail($validated['courier_id']);
+        if ($err = $this->validateCourierEligibility($courier, $store, $order)) {
+            return back()->with('warning', $err);
+        }
 
-        $order->update([
-            'courier_id'   => $courier->id,
-            'status'       => 'PICKED_UP',
-            'picked_up_at' => now(),
-        ]);
+        if ($order->status === 'PLACED') {
+            $order->update([
+                'status'      => 'ACCEPTED',
+                'accepted_at' => now(),
+                'ready_at'    => now()->addMinutes($store->avg_prep_minutes ?? 15),
+            ]);
+            $order->recordHistory(
+                'order_accepted',
+                "Commande #{$order->ref} confirmée automatiquement lors de l'affectation livreur.",
+                Auth::user(),
+                'PLACED',
+                'ACCEPTED'
+            );
+        }
 
-        return back()->with('success', "Commande #{$order->ref} remise à « {$courier->name} » et sortie pour livraison vers le client !");
+        $this->applyCourierAssignment($order, $courier, Auth::user());
+
+        return back()->with('success', "Mission envoyée au livreur « {$courier->name} » pour la commande #{$order->ref}. En attente de sa confirmation.");
     }
 
     /**
-     * Marquer comme livrée
+     * Marquer comme livrée (fallback restaurant)
      */
     public function deliverOrder(Request $request, Order $order)
     {
@@ -290,13 +417,36 @@ class PartnerController extends Controller
             abort(403);
         }
 
+        $previousStatus = $order->status;
         $order->update([
-            'status'         => 'DELIVERED',
-            'delivered_at'   => now(),
-            'payment_status' => 'paid',
+            'status'          => 'DELIVERED',
+            'delivery_status' => 'DELIVERED',
+            'delivered_at'    => now(),
+            'payment_status'  => 'paid',
         ]);
 
-        return back()->with('success', "Commande #{$order->ref} marquée comme livrée au client avec succès !");
+        $order->recordHistory(
+            'order_delivered',
+            "Commande #{$order->ref} marquée comme livrée et terminée.",
+            Auth::user(),
+            $previousStatus,
+            'DELIVERED',
+            $order->courier_id
+        );
+
+        if ($order->user_id) {
+            PortalNotification::notify(
+                'customer',
+                'order_delivered',
+                "✅ Commande #{$order->ref} livrée !",
+                "Votre commande chez {$store->name} a bien été livrée. Bon appétit !",
+                $order->user_id,
+                $store->id,
+                $order->id
+            );
+        }
+
+        return back()->with('success', "Commande #{$order->ref} marquée comme terminée et livrée au client avec succès !");
     }
 
     /**
@@ -309,28 +459,63 @@ class PartnerController extends Controller
             abort(403);
         }
 
-        $data = [
-            'status'   => 'READY',
-            'ready_at' => now(),
-        ];
-
+        $selectedCourier = null;
         if ($request->filled('courier_id')) {
-            $courier = User::where('role', 'courier')
-                ->where('status', 'active')
-                ->findOrFail($request->input('courier_id'));
-            $data['courier_id'] = $courier->id;
+            $selectedCourier = User::with(['courierLocation', 'courierApplication'])->findOrFail($request->input('courier_id'));
+            if ($err = $this->validateCourierEligibility($selectedCourier, $store, $order)) {
+                return back()->with('warning', $err);
+            }
         }
 
-        $order->update($data);
-        $order->load('courier');
+        $previousStatus = $order->status;
+        $order->update([
+            'status'   => 'READY',
+            'ready_at' => now(),
+        ]);
 
+        $order->recordHistory(
+            'order_ready',
+            "Commande #{$order->ref} prête au comptoir du restaurant.",
+            Auth::user(),
+            $previousStatus,
+            'READY',
+            $order->courier_id
+        );
+
+        if ($order->user_id) {
+            PortalNotification::notify(
+                'customer',
+                'order_ready',
+                "🍽️ Commande #{$order->ref} prête",
+                "Vos plats sont prêts au comptoir de {$store->name}.",
+                $order->user_id,
+                $store->id,
+                $order->id
+            );
+        }
+
+        if ($selectedCourier) {
+            $this->applyCourierAssignment($order, $selectedCourier, Auth::user());
+        } elseif ($order->courier_id) {
+            PortalNotification::notify(
+                'courier',
+                'order_ready',
+                "📦 Commande #{$order->ref} prête à récupérer",
+                "La commande est prête au comptoir de {$store->name}.",
+                $order->courier_id,
+                $store->id,
+                $order->id
+            );
+        }
+
+        $order->load('courier');
         $courierMsg = $order->courier ? " · Livreur : {$order->courier->name}" : "";
 
         return back()->with('success', "Commande #{$order->ref} prête au comptoir{$courierMsg} !");
     }
 
     /**
-     * Refuser une commande (avec motif obligatoire)
+     * Refuser une commande (avec motif obligatoire et notification client)
      */
     public function rejectOrder(Request $request, Order $order)
     {
@@ -343,10 +528,52 @@ class PartnerController extends Controller
             'reason' => 'required|string|max:200',
         ]);
 
+        $previousStatus = $order->status;
+        $previousCourierId = $order->courier_id;
+
         $order->update([
-            'status'           => 'REJECTED',
-            'rejection_reason' => $validated['reason'],
+            'status'              => 'REJECTED',
+            'delivery_status'     => null,
+            'courier_id'          => null,
+            'rejection_reason'    => $validated['reason'],
+            'cancellation_reason' => $validated['reason'],
+            'cancelled_at'        => now(),
+            'cancelled_by'        => Auth::id(),
         ]);
+
+        $order->recordHistory(
+            'order_rejected',
+            "Commande #{$order->ref} refusée par le restaurant ({$validated['reason']}).",
+            Auth::user(),
+            $previousStatus,
+            'REJECTED',
+            $previousCourierId,
+            ['reason' => $validated['reason']]
+        );
+
+        if ($order->user_id) {
+            PortalNotification::notify(
+                'customer',
+                'order_rejected',
+                "❌ Commande #{$order->ref} refusée",
+                "{$store->name} a dû annuler votre commande. Motif : {$validated['reason']}",
+                $order->user_id,
+                $store->id,
+                $order->id
+            );
+        }
+
+        if ($previousCourierId) {
+            PortalNotification::notify(
+                'courier',
+                'order_cancelled',
+                "❌ Mission #{$order->ref} annulée",
+                "Le restaurant a annulé la commande ({$validated['reason']}).",
+                $previousCourierId,
+                $store->id,
+                $order->id
+            );
+        }
 
         return redirect()->route('partner.dashboard')->with('info', "Commande #{$order->ref} refusée ({$validated['reason']}).");
     }
@@ -454,6 +681,11 @@ class PartnerController extends Controller
      */
     public function toggleProduct(Request $request, Product $product)
     {
+        $store = $this->getActiveStore();
+        if (!$store || $product->category->store_id !== $store->id) {
+            abort(403);
+        }
+
         $product->is_available = !$product->is_available;
         $product->save();
 
@@ -475,6 +707,11 @@ class PartnerController extends Controller
      */
     public function toggleStoreStatus(Request $request, Store $store)
     {
+        $activeStore = $this->getActiveStore();
+        if (!$activeStore || $store->id !== $activeStore->id) {
+            abort(403);
+        }
+
         $store->is_open = !$store->is_open;
         $store->save();
 
@@ -639,8 +876,8 @@ class PartnerController extends Controller
             ->take(15)
             ->get();
 
-        // 3. Livreurs actifs dans la zone du restaurant (triés par disponibilité)
-        $zoneCouriers = $this->getActiveCouriersWithAvailability();
+        // 3. Livreurs actifs pour le restaurant (triés par disponibilité)
+        $zoneCouriers = $this->getFleetCouriersForStore($store);
 
         return view('partner.couriers', compact('store', 'activeOrders', 'todayDelivered', 'zoneCouriers'));
     }

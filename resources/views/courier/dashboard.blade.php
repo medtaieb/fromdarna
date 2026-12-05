@@ -25,7 +25,28 @@
 </x-title>
 
 @if(session('success'))<div class="flash ok" role="alert">{{ session('success') }}</div>@endif
+@if(session('info'))<div class="flash info" role="alert">{{ session('info') }}</div>@endif
 @if(session('warning'))<div class="flash warn" role="alert">{{ session('warning') }}</div>@endif
+
+@if(isset($notifications) && $notifications->isNotEmpty())
+    <x-card style="margin-bottom:14px;border-left:4px solid var(--rust);background:#FFFDF8">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h2 style="margin:0;font-size:16px">🔔 Notifications de mission ({{ $notifications->count() }})</h2>
+            <form method="POST" action="{{ route('notifications.readAll') }}">
+                @csrf
+                <button class="btn ghost sm" type="submit">Tout marquer comme lu</button>
+            </form>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+            @foreach($notifications as $notif)
+                <div style="padding:7px 10px;background:#fff;border:1px solid var(--line);border-radius:8px;font-size:12.5px">
+                    <strong>{{ $notif->title }}</strong> — {{ $notif->body }}
+                    <span class="mut">({{ $notif->created_at->diffForHumans() }})</span>
+                </div>
+            @endforeach
+        </div>
+    </x-card>
+@endif
 
 {{-- ── Alerte blocage plafond 150 TND ── --}}
 @if($isLimitExceeded)
@@ -78,10 +99,18 @@
 
             <div style="display:flex;flex-direction:column;gap:14px">
                 @foreach($assignedOrders as $ord)
-                    <div style="padding:12px;border:1.5px solid var(--line);border-radius:12px;background:{{ $ord->status === 'PICKED_UP' ? '#F6FAF3' : '#FFFDF8' }}">
-                        <div class="row" style="margin-bottom:8px">
+                    @php
+                        $isPendingMission = ($ord->delivery_status === 'PENDING_COURIER' || !$ord->delivery_status);
+                    @endphp
+                    <div style="padding:12px;border:1.5px solid {{ $isPendingMission ? 'var(--rust)' : 'var(--line)' }};border-radius:12px;background:{{ $ord->status === 'PICKED_UP' ? '#F6FAF3' : '#FFFDF8' }}">
+                        <div class="row" style="margin-bottom:8px;gap:8px;flex-wrap:wrap">
                             <strong>Course #{{ $ord->ref }}</strong>
-                            <x-badge :type="$ord->statusBadgeType()">{{ $ord->statusLabel() }}</x-badge>
+                            <div style="display:flex;gap:6px;align-items:center">
+                                <x-badge :type="$ord->statusBadgeType()">{{ $ord->statusLabel() }}</x-badge>
+                                @if($ord->deliveryStatusLabel())
+                                    <x-badge :type="$ord->deliveryStatusBadgeType()">{{ $ord->deliveryStatusLabel() }}</x-badge>
+                                @endif
+                            </div>
                         </div>
                         <div class="grid g2" style="margin-top:6px">
                             <div>
@@ -103,21 +132,36 @@
                             <span>Cash à encaisser au client</span>
                             <span>{{ \App\Support\Money::tnd($ord->total_millimes) }}</span>
                         </div>
-                        <div class="acts" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-                            <x-btn :href="route('courier.delivery', $ord->id)" class="glow grad-animate">
-                                🗺️ Ouvrir le tracé & étapes
-                            </x-btn>
-                            @if(in_array($ord->status, ['ACCEPTED', 'READY']))
-                                <form method="POST" action="{{ route('courier.order.status', $ord) }}" style="display:inline">
-                                    @csrf
-                                    <input type="hidden" name="status" value="PICKED_UP">
-                                    <button class="btn olive sm" type="submit">🛵 J'ai récupéré la commande</button>
-                                </form>
-                            @endif
-                            <x-btn variant="ghost" href="https://www.google.com/maps/dir/?api=1&destination={{ $ord->delivery_lat ?? 36.6191 }},{{ $ord->delivery_lng ?? 10.5012 }}" target="_blank">
-                                🧭 Google Maps
-                            </x-btn>
-                        </div>
+
+                        @if($isPendingMission)
+                            <div style="margin-top:10px;padding:10px;background:#FFF7EE;border:1px solid #E5C29F;border-radius:10px">
+                                <div style="font-size:12.5px;font-weight:700;margin-bottom:8px;color:var(--rust)">
+                                    🔔 Nouvelle mission affectée par {{ $ord->store->name }} — confirmez votre prise en charge :
+                                </div>
+                                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                                    <form method="POST" action="{{ route('courier.order.status', $ord) }}" style="display:inline">
+                                        @csrf
+                                        <input type="hidden" name="status" value="COURIER_ACCEPT">
+                                        <button class="btn olive sm glow" type="submit">✓ Accepter la mission</button>
+                                    </form>
+                                    <form method="POST" action="{{ route('courier.order.status', $ord) }}" style="display:inline-flex;gap:6px;align-items:center">
+                                        @csrf
+                                        <input type="hidden" name="status" value="COURIER_REFUSE">
+                                        <input type="text" name="reason" placeholder="Motif (facultatif)" style="padding:5px 8px;font-size:12px;border-radius:6px;border:1px solid #ccc;width:140px">
+                                        <button class="btn ghost sm" style="color:#C41317" type="submit" onclick="return confirm('Refuser cette mission ? Le restaurant sera averti.')">✕ Refuser</button>
+                                    </form>
+                                </div>
+                            </div>
+                        @else
+                            <div class="acts" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+                                <x-btn :href="route('courier.delivery', $ord->id)" class="glow grad-animate">
+                                    🗺️ Suivre & mettre à jour les étapes
+                                </x-btn>
+                                <x-btn variant="ghost" href="https://www.google.com/maps/dir/?api=1&destination={{ $ord->delivery_lat ?? 36.6191 }},{{ $ord->delivery_lng ?? 10.5012 }}" target="_blank">
+                                    🧭 Google Maps
+                                </x-btn>
+                            </div>
+                        @endif
                     </div>
                 @endforeach
             </div>

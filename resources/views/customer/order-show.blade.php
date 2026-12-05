@@ -24,6 +24,22 @@
 </x-title>
 
 @if(session('success'))<div class="flash ok" role="alert">{{ session('success') }}</div>@endif
+@if(session('info'))<div class="flash info" role="alert">{{ session('info') }}</div>@endif
+@if(session('warning'))<div class="flash warn" role="alert">{{ session('warning') }}</div>@endif
+
+@if(isset($notifications) && $notifications->isNotEmpty())
+    <div class="al g" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div>
+            @foreach($notifications->take(2) as $notif)
+                <div><strong>{{ $notif->title }}</strong> — {{ $notif->body }}</div>
+            @endforeach
+        </div>
+        <form method="POST" action="{{ route('notifications.readAll') }}">
+            @csrf
+            <button class="btn ghost sm" type="submit">✓ Lu</button>
+        </form>
+    </div>
+@endif
 
 <div class="cols">
     <x-card>
@@ -33,6 +49,13 @@
                 🔔 Activer alertes
             </button>
         </div>
+        @if($order->deliveryStatusLabel())
+            <div style="margin:6px 0 12px;font-size:13px">
+                <strong>État livraison :</strong>
+                <x-badge :type="$order->deliveryStatusBadgeType()" id="delivery-status-badge">{{ $order->deliveryStatusLabel() }}</x-badge>
+            </div>
+        @endif
+
         @php
             $statusOrder = ['PLACED', 'ACCEPTED', 'READY', 'PICKED_UP', 'DELIVERED'];
             $currentIdx  = array_search($order->status, $statusOrder);
@@ -41,8 +64,9 @@
         <x-timeline :current="$currentIdx" :steps="[
             ['Commande reçue', 'Le restaurant a été prévenu.'],
             ['En préparation', 'Prête dans ≈ ' . ($order->store->avg_prep_minutes ?? 15) . ' min.'],
-            ['Livreur en route vers vous', 'Vous serez prévenu(e) par SMS.'],
-            ['Livrée', 'Donnez le code au livreur et réglez en cash.'],
+            ['Prête & Livreur affecté', 'Prise en charge par le livreur.'],
+            ['En route vers vous', 'Suivez la position du livreur.'],
+            ['Terminée / Livrée', 'Donnez le code au livreur et réglez en cash.'],
         ]" />
 
         {{-- ── Carte de suivi GPS en direct ── --}}
@@ -72,8 +96,24 @@
 
         @if(in_array($order->status, ['CANCELLED', 'REJECTED', 'FAILED']))
             <div class="flash warn" role="alert" style="margin-top:12px">
-                Commande {{ $order->statusLabel() }}.
-                @if($order->status === 'CANCELLED')Vous pouvez recommander ci-dessous.@endif
+                <strong>Commande {{ $order->statusLabel() }}.</strong>
+                @if($order->rejection_reason || $order->cancellation_reason)
+                    <div style="margin-top:4px">Motif : {{ $order->rejection_reason ?? $order->cancellation_reason }}</div>
+                @endif
+            </div>
+        @endif
+
+        @if($order->histories->isNotEmpty())
+            <div style="margin-top:18px;border-top:1px dashed var(--line);padding-top:14px">
+                <h3 style="margin:0 0 10px;font-size:15px">🕒 Historique de ma commande</h3>
+                <div style="display:flex;flex-direction:column;gap:8px">
+                    @foreach($order->histories as $hist)
+                        <div style="display:flex;justify-content:space-between;gap:10px;padding:7px 10px;background:var(--bg2);border-radius:8px;font-size:12.5px">
+                            <span>{{ $hist->description }}</span>
+                            <span class="mut" style="white-space:nowrap">{{ $hist->created_at->format('d/m H:i') }}</span>
+                        </div>
+                    @endforeach
+                </div>
             </div>
         @endif
     </x-card>
@@ -105,6 +145,22 @@
             </p>
             @endif
         </x-card>
+
+        @if(Auth::check() && (int) $order->user_id === (int) Auth::id() && $order->canCustomerCancel())
+            <x-card style="border-left:4px solid #C41317">
+                <h3 style="margin:0 0 8px;font-size:15px">Annuler ma commande</h3>
+                <p class="mut" style="font-size:12.5px;margin:0 0 10px">
+                    L'annulation est possible tant que la commande n'a pas été récupérée par le livreur.
+                </p>
+                <form method="POST" action="{{ route('orders.cancel', $order) }}" class="stack" style="gap:8px">
+                    @csrf
+                    <input type="text" name="reason" placeholder="Motif d'annulation (facultatif)" maxlength="255">
+                    <button class="btn red sm block" type="submit" onclick="return confirm('Confirmer l’annulation de cette commande ?')">
+                        ✕ Annuler la commande
+                    </button>
+                </form>
+            </x-card>
+        @endif
 
         <x-btn variant="ghost" :href="'https://wa.me/' . config('cooked.whatsapp', '21620000000')">Contacter le support WhatsApp</x-btn>
         <x-btn variant="ghost" :href="route('store', $order->store_id)" class="glow">Recommander chez {{ $order->store->name }}</x-btn>
