@@ -134,35 +134,47 @@
         </button>
     </div>
 
-    {{-- 1. Formulaire Connexion Livreur (Par Téléphone) --}}
+    {{-- 1. Formulaire Connexion Livreur (Identifiant + Mot de passe) --}}
     <div id="formCourier" style="display:block;">
         <form method="POST" action="{{ route('staff.courier.login') }}" style="width:100%;display:flex;flex-direction:column;gap:12px;">
             @csrf
             <p class="mut" style="font-size:13.5px;line-height:1.5;margin:0">
-                Saisissez votre numéro de mobile. L'accès est activé dès acceptation de votre dossier par l'administrateur.
+                Connectez-vous avec votre identifiant (téléphone ou email) et votre mot de passe. L'accès est activé dès acceptation par l'administrateur.
             </p>
 
-            @error('phone')
+            @if($errors->has('login') || $errors->has('password'))
                 <div class="al r" role="alert" style="padding:8px 12px;font-size:13px;">
-                    <span>{{ $message }}</span>
+                    <span>{{ $errors->first('login') ?: $errors->first('password') }}</span>
                 </div>
-            @enderror
+            @endif
 
             <div style="display:flex;flex-direction:column;gap:5px">
-                <label for="courierPhone" style="font-weight:700;font-size:13.5px;color:var(--tx)">Numéro de téléphone mobile *</label>
+                <label for="courierLogin" style="font-weight:700;font-size:13.5px;color:var(--tx)">Téléphone ou Email *</label>
                 <input 
-                    id="courierPhone"
-                    type="tel" 
-                    name="phone" 
-                    value="{{ old('phone') }}" 
-                    placeholder="Ex: 98123456 ou 21000000" 
+                    id="courierLogin"
+                    type="text" 
+                    name="login" 
+                    value="{{ old('login') }}" 
+                    placeholder="Ex: 98123456 ou livreur@fromdarna.tn" 
                     required 
-                    autocomplete="tel"
+                    autocomplete="username"
+                >
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:5px">
+                <label for="courierPassword" style="font-weight:700;font-size:13.5px;color:var(--tx)">Mot de passe *</label>
+                <input 
+                    id="courierPassword"
+                    type="password" 
+                    name="password" 
+                    placeholder="••••••••••••" 
+                    required 
+                    autocomplete="current-password"
                 >
             </div>
 
             <button class="btn olive block" type="submit" style="padding:12px;font-size:15px;font-weight:700">
-                Accéder à mon espace livreur 🛵
+                Se connecter à mon espace livreur 🛵
             </button>
 
             <div style="margin-top:4px;padding:10px 12px;background:#F9F7F3;border-radius:8px;font-size:12.5px;color:var(--tx);line-height:1.5">
@@ -196,6 +208,7 @@
                     name="email" 
                     value="{{ old('email') }}" 
                     placeholder="contact@exemple.tn" 
+                    required
                     autocomplete="email"
                 >
             </div>
@@ -207,6 +220,7 @@
                     type="password" 
                     name="password" 
                     placeholder="••••••••••••" 
+                    required
                     autocomplete="current-password"
                 >
             </div>
@@ -256,8 +270,8 @@
                 tabC.style.border = '1.5px solid var(--line)';
             });
 
-            // Si erreur email, ouvrir automatiquement l'onglet Restaurant & Admin
-            @if($errors->has('email'))
+            // Si erreur email (onglet Restaurant & Admin), ouvrir automatiquement cet onglet
+            @if($errors->has('email') || ($errors->has('password') && old('email') !== null))
                 tabS?.click();
             @endif
         });

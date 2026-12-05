@@ -126,6 +126,7 @@ Route::prefix('ops')->middleware(['auth', 'role:ops,admin,finance'])->group(func
     Route::post('/livreurs', [OpsController::class, 'courierStore'])->name('ops.couriers.store');
     Route::post('/livreurs/candidatures/{application}/valider', [OpsController::class, 'approveCourierApplication'])->name('ops.couriers.applications.approve');
     Route::post('/livreurs/candidatures/{application}/rejeter', [OpsController::class, 'rejectCourierApplication'])->name('ops.couriers.applications.reject');
+    Route::post('/livreurs/{user}/password', [OpsController::class, 'updateCourierPassword'])->name('ops.couriers.password');
     Route::post('/livreurs/cash-drop/{drop}/validate', [OpsController::class, 'validateCashDrop'])->name('ops.couriers.drop.validate');
 
     Route::get('/clients', [OpsController::class, 'customers'])->name('ops.customers');

@@ -277,30 +277,61 @@ class AuthController extends Controller
     }
 
     /**
-     * Connexion directe Livreur par numéro de téléphone (sans mot de passe)
-     * Accessible uniquement si l'admin a accepté la demande
+     * Connexion Livreur par identifiant (téléphone ou email) et mot de passe.
+     * Accessible uniquement si l'admin a accepté la demande ou créé le compte.
      */
     public function courierLogin(Request $request)
     {
         $validated = $request->validate([
-            'phone' => ['required', 'string', 'min:8', 'max:20'],
+            'login'    => ['required', 'string', 'max:120'],
+            'password' => ['required', 'string'],
         ], [
-            'phone.required' => 'Veuillez saisir votre numéro de téléphone.',
+            'login.required'    => 'Veuillez saisir votre numéro de téléphone ou adresse email.',
+            'password.required' => 'Veuillez saisir votre mot de passe.',
         ]);
 
-        $rawPhone = preg_replace('/\s+/', '', $validated['phone']);
-        if (!str_starts_with($rawPhone, '+')) {
-            $rawPhone = '+216' . ltrim($rawPhone, '0');
+        $loginInput = trim($validated['login']);
+        $phoneCandidates = [];
+
+        if (filter_var($loginInput, FILTER_VALIDATE_EMAIL)) {
+            $courier = User::where('email', $loginInput)
+                ->where('role', 'courier')
+                ->first();
+        } else {
+            $digits = preg_replace('/\D/', '', $loginInput);
+            $normalizedPhone = str_starts_with($digits, '216')
+                ? '+' . $digits
+                : '+216' . ltrim($digits, '0');
+
+            $phoneCandidates = array_values(array_unique(array_filter([
+                $loginInput,
+                $digits,
+                ltrim($digits, '0'),
+                $normalizedPhone,
+            ])));
+
+            $courier = User::whereIn('phone', $phoneCandidates)
+                ->where('role', 'courier')
+                ->first();
         }
 
-        // 1. Chercher si un compte livreur actif existe avec ce numéro
-        $courier = User::where('phone', $rawPhone)
-            ->where('role', 'courier')
-            ->first();
-
         if ($courier) {
+            if ($courier->status === 'pending') {
+                return back()->withInput($request->only('login'))->with('warning', "⏳ Votre candidature de livreur est en cours d'examen par l'administrateur. Votre espace sera activé dès son acceptation.");
+            }
+
             if ($courier->status !== 'active') {
-                return back()->withInput()->with('warning', "Votre compte livreur n'est pas encore actif. Veuillez patienter que l'administrateur valide votre accès.");
+                return back()->withInput($request->only('login'))->with('error', "Votre compte livreur est suspendu ou inactif. Contactez l'administration FromDarna.");
+            }
+
+            if (empty($courier->password)) {
+                return back()->withInput($request->only('login'))->with('warning', "Aucun mot de passe n'est encore configuré sur ce compte livreur. Demandez à l'administrateur de définir votre mot de passe.");
+            }
+
+            if (!Hash::check($validated['password'], $courier->password)) {
+                return back()->withErrors([
+                    'login' => 'Identifiant ou mot de passe incorrect.',
+                ])->withInput($request->only('login'));
             }
 
             Auth::login($courier, true);
@@ -309,19 +340,27 @@ class AuthController extends Controller
             return redirect()->route('courier.dashboard')->with('success', "Bienvenue {$courier->name} ! Vous êtes connecté à votre espace livreur.");
         }
 
-        // 2. Vérifier si une candidature existe pour ce numéro
-        $application = \App\Models\CourierApplication::where('phone', $rawPhone)->latest()->first();
+        // 2. Vérifier si une candidature existe pour cet identifiant
+        $applicationQuery = \App\Models\CourierApplication::query();
+        if (filter_var($loginInput, FILTER_VALIDATE_EMAIL)) {
+            $applicationQuery->where('email', $loginInput);
+        } else {
+            $applicationQuery->whereIn('phone', $phoneCandidates);
+        }
+        $application = $applicationQuery->latest()->first();
 
         if ($application) {
             if ($application->status === 'pending') {
-                return back()->withInput()->with('warning', "⏳ Votre demande est en attente d'approbation par l'administrateur. Votre espace sera débloqué dès son acceptation.");
+                return back()->withInput($request->only('login'))->with('warning', "⏳ Votre demande est en attente d'approbation par l'administrateur. Votre espace sera débloqué dès son acceptation.");
             }
             if ($application->status === 'rejected') {
-                return back()->withInput()->with('error', "Votre candidature n'a pas été retenue par l'administration (" . ($application->rejection_reason ?: 'Dossier non validé') . ").");
+                return back()->withInput($request->only('login'))->with('error', "Votre candidature n'a pas été retenue par l'administration (" . ($application->rejection_reason ?: 'Dossier non validé') . ").");
             }
         }
 
-        return back()->withInput()->with('error', "Aucune candidature de livreur trouvée pour ce numéro. Vous pouvez postuler en cliquant sur « Devenir livreur ».");
+        return back()->withErrors([
+            'login' => 'Identifiant ou mot de passe incorrect, ou aucune candidature trouvée.',
+        ])->withInput($request->only('login'));
     }
 
     /**

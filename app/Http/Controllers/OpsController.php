@@ -411,7 +411,7 @@ class OpsController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:100',
-            'phone' => 'required|string|max:20|unique:users,phone',
+            'phone' => 'required|string|min:8|max:20',
             'email' => 'required|email|max:100|unique:users,email',
             'password' => 'required|string|min:6',
             'zone_id' => 'required|exists:zones,id',
@@ -420,7 +420,6 @@ class OpsController extends Controller
         ], [
             'name.required' => 'Le nom du livreur est obligatoire.',
             'phone.required' => 'Le téléphone est obligatoire.',
-            'phone.unique' => 'Ce numéro de téléphone est déjà utilisé.',
             'email.required' => 'L\'adresse email est obligatoire.',
             'email.unique' => 'Cet email est déjà associé à un compte.',
             'password.required' => 'Le mot de passe est obligatoire.',
@@ -429,12 +428,23 @@ class OpsController extends Controller
             'vehicle_type.required' => 'Veuillez sélectionner le moyen de transport.',
         ]);
 
+        $digits = preg_replace('/\D/', '', $validated['phone']);
+        $normalizedPhone = str_starts_with($digits, '216')
+            ? '+' . $digits
+            : '+216' . ltrim($digits, '0');
+
+        if (User::whereIn('phone', array_unique([$validated['phone'], $digits, $normalizedPhone]))->exists()) {
+            return back()->withInput()->withErrors([
+                'phone' => 'Ce numéro de téléphone est déjà utilisé par un autre compte.',
+            ]);
+        }
+
         $zone = Zone::find($validated['zone_id']);
 
         // 1. Création de l'utilisateur actif
         $user = User::create([
             'name' => $validated['name'],
-            'phone' => $validated['phone'],
+            'phone' => $normalizedPhone,
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
             'role' => 'courier',
@@ -463,22 +473,37 @@ class OpsController extends Controller
             'vehicle_type' => $validated['vehicle_type'],
             'cin_number' => $validated['cin_number'] ?? null,
             'status' => 'approved',
-            'reviewed_by' => auth()->id() ?? 1,
+            'reviewed_by' => auth()->id(),
             'reviewed_at' => now(),
         ]);
 
-        return back()->with('success', "Livreur « {$user->name} » ajouté avec succès ! Il peut se connecter dès maintenant sur l'espace livreur avec ses identifiants.");
+        return back()->with('success', "Livreur « {$user->name} » ajouté ! Identifiant : {$user->phone} (ou {$user->email}) | Mot de passe : {$validated['password']}");
     }
 
     /**
-     * Valider et activer une candidature de livreur
+     * Valider et activer une candidature de livreur avec mot de passe de connexion
      */
     public function approveCourierApplication(Request $request, CourierApplication $application)
     {
+        $validated = $request->validate([
+            'password' => 'nullable|string|min:6|max:100',
+        ], [
+            'password.min' => 'Le mot de passe initial du livreur doit comporter au moins 6 caractères.',
+        ]);
+
+        $plainPassword = trim((string) ($validated['password'] ?? ''));
+        if ($plainPassword === '') {
+            $plainPassword = 'livreur123';
+        }
+
         // 1. Récupérer ou créer l'utilisateur Livreur
         $user = $application->user;
         if (!$user) {
-            $user = User::where('phone', $application->phone)->first();
+            $digits = preg_replace('/\D/', '', $application->phone);
+            $normalizedPhone = str_starts_with($digits, '216')
+                ? '+' . $digits
+                : '+216' . ltrim($digits, '0');
+            $user = User::whereIn('phone', array_unique([$application->phone, $digits, $normalizedPhone]))->first();
         }
 
         if (!$user) {
@@ -487,23 +512,27 @@ class OpsController extends Controller
                 'name'     => $application->name,
                 'phone'    => $application->phone,
                 'email'    => $application->email ?: ("livreur_{$digits}@fromdarna.tn"),
-                'password' => null, // Pas de mot de passe requis pour le livreur
+                'password' => Hash::make($plainPassword),
                 'role'     => 'courier',
                 'status'   => 'active',
             ]);
         } else {
-            $user->update([
+            $updates = [
                 'name'   => $application->name,
                 'role'   => 'courier',
                 'status' => 'active',
-            ]);
+            ];
+            if (empty($user->password) || !empty($validated['password'])) {
+                $updates['password'] = Hash::make($plainPassword);
+            }
+            $user->update($updates);
         }
 
         // 2. Mettre à jour la candidature
         $application->update([
             'status'      => 'approved',
             'user_id'     => $user->id,
-            'reviewed_by' => auth()->id() ?? 1,
+            'reviewed_by' => auth()->id(),
             'reviewed_at' => now(),
         ]);
 
@@ -521,7 +550,30 @@ class OpsController extends Controller
             ]
         );
 
-        return back()->with('success', "Candidature de {$application->name} acceptée avec succès ! Le compte livreur est activé et son propre espace est désormais accessible.");
+        return back()->with('success', "Candidature de {$application->name} acceptée ! Identifiant : {$user->phone} (ou {$user->email}) | Mot de passe : {$plainPassword}");
+    }
+
+    /**
+     * Définir ou réinitialiser le mot de passe d'un livreur depuis la console Admin
+     */
+    public function updateCourierPassword(Request $request, User $user)
+    {
+        if ($user->role !== 'courier') {
+            return back()->withErrors(['password' => 'Cet utilisateur n\'est pas un livreur.']);
+        }
+
+        $validated = $request->validate([
+            'password' => 'required|string|min:6|max:100',
+        ], [
+            'password.required' => 'Veuillez saisir un nouveau mot de passe.',
+            'password.min' => 'Le mot de passe doit contenir au moins 6 caractères.',
+        ]);
+
+        $user->update([
+            'password' => Hash::make($validated['password']),
+        ]);
+
+        return back()->with('success', "Mot de passe de « {$user->name} » mis à jour ({$user->phone} | Mot de passe : {$validated['password']}).");
     }
 
     /**
@@ -534,7 +586,7 @@ class OpsController extends Controller
         $application->update([
             'status' => 'rejected',
             'rejection_reason' => $reason,
-            'reviewed_by' => auth()->id() ?? 1,
+            'reviewed_by' => auth()->id(),
             'reviewed_at' => now(),
         ]);
 

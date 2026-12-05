@@ -119,10 +119,20 @@
                         {{ $app->created_at->format('d/m/Y H:i') }}
                     </td>
                     <td>
-                        <div style="display:flex;gap:8px;align-items:center;">
-                            {{-- Bouton Valider --}}
-                            <form method="POST" action="{{ route('ops.couriers.applications.approve', $app->id) }}">
+                        <div style="display:flex;flex-direction:column;gap:8px;">
+                            {{-- Bouton Valider avec mot de passe initial --}}
+                            <form method="POST" action="{{ route('ops.couriers.applications.approve', $app->id) }}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                                 @csrf
+                                <input
+                                    type="text"
+                                    name="password"
+                                    value="livreur123"
+                                    minlength="6"
+                                    required
+                                    title="Mot de passe initial de connexion du livreur"
+                                    placeholder="Mot de passe (min. 6 car.)"
+                                    style="width:130px;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:12.5px;"
+                                >
                                 <button 
                                     class="btn olive sm" 
                                     type="submit" 
@@ -247,7 +257,26 @@
                         @endif
                     </td>
                     <td>
-                        <x-btn variant="ghost" size="sm" :href="route('ops.dispatch')">Suivre sur carte</x-btn>
+                        <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start;">
+                            <x-btn variant="ghost" size="sm" :href="route('ops.dispatch')">Suivre sur carte</x-btn>
+                            <details>
+                                <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--rust);">
+                                    🔑 {{ empty($courier->password) ? 'Définir mot de passe' : 'Changer mot de passe' }}
+                                </summary>
+                                <form method="POST" action="{{ route('ops.couriers.password', $courier->id) }}" style="margin-top:6px;display:flex;gap:6px;align-items:center;">
+                                    @csrf
+                                    <input
+                                        type="text"
+                                        name="password"
+                                        placeholder="Nouveau (min. 6)"
+                                        minlength="6"
+                                        required
+                                        style="width:125px;padding:5px 8px;border:1px solid #ccc;border-radius:6px;font-size:12px;"
+                                    >
+                                    <button type="submit" class="btn sm olive">OK</button>
+                                </form>
+                            </details>
+                        </div>
                     </td>
                 </tr>
             @endforeach

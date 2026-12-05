@@ -16,7 +16,7 @@
             <ol style="margin:0;padding-left:18px;">
                 <li>L'administrateur examine votre dossier (CIN, zone, véhicule).</li>
                 <li><b>Votre compte n'est pas encore actif :</b> il sera créé et validé dès que l'administrateur accepte votre demande.</li>
-                <li><b>Aucun mot de passe nécessaire :</b> dès acceptation par l'admin, vous aurez votre propre espace livreur accessible directement avec votre numéro de téléphone.</li>
+                <li><b>Identifiants de connexion :</b> dès acceptation par l'admin, votre espace livreur sera activé et accessible sur le Portail Professionnel avec votre identifiant (téléphone ou email) et votre mot de passe.</li>
             </ol>
         </div>
 
