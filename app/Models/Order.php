@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Order extends Model
 {
@@ -13,24 +14,28 @@ class Order extends Model
 
     protected $fillable = [
         'ref', 'user_id', 'store_id', 'courier_id', 'zone_id',
-        'status', 'delivery_status', 'accepted_at', 'ready_at',
+        'status', 'fulfillment_type', 'scheduled_for', 'delivery_status',
+        'accepted_at', 'ready_at',
         'courier_assigned_at', 'courier_accepted_at', 'arrived_at_store_at',
         'picked_up_at', 'departed_to_customer_at', 'arrived_at_customer_at',
         'delivered_at', 'cancelled_at', 'cancelled_by',
         'payment_method', 'payment_status',
-        'subtotal_millimes', 'delivery_fee_millimes', 'total_millimes',
+        'subtotal_millimes', 'delivery_fee_millimes', 'promo_code_id', 'promo_code', 'discount_millimes', 'total_millimes',
         'delivery_landmark', 'delivery_city', 'delivery_building',
         'delivery_floor', 'delivery_door', 'delivery_phone',
-        'delivery_lat', 'delivery_lng', 'delivery_code',
+        'delivery_lat', 'delivery_lng', 'distance_km', 'delivery_code',
         'customer_note', 'rejection_reason', 'cancellation_reason', 'idempotency_key',
     ];
 
     protected $casts = [
         'subtotal_millimes'       => 'integer',
         'delivery_fee_millimes'   => 'integer',
+        'discount_millimes'       => 'integer',
         'total_millimes'          => 'integer',
         'delivery_lat'            => 'float',
         'delivery_lng'            => 'float',
+        'distance_km'             => 'float',
+        'scheduled_for'           => 'datetime',
         'accepted_at'             => 'datetime',
         'ready_at'                => 'datetime',
         'courier_assigned_at'     => 'datetime',
@@ -142,6 +147,30 @@ class Order extends Model
     public function notifications(): HasMany
     {
         return $this->hasMany(PortalNotification::class);
+    }
+
+    public function review(): HasOne
+    {
+        return $this->hasOne(Review::class);
+    }
+
+    public function complaints(): HasMany
+    {
+        return $this->hasMany(CustomerComplaint::class)->latest();
+    }
+
+    public function promoCode(): BelongsTo
+    {
+        return $this->belongsTo(PromoCode::class);
+    }
+
+    public function fulfillmentLabel(): string
+    {
+        return match ($this->fulfillment_type) {
+            'scheduled' => 'Programmée (' . ($this->scheduled_for?->format('d/m H:i') ?? '') . ')',
+            'takeaway'  => 'À emporter (Click & Collect)',
+            default     => 'Livraison immédiate',
+        };
     }
 
     /**

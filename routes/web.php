@@ -35,17 +35,25 @@ Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout']);
 // ── Client ───────────────────────────────────────────────
 Route::get('/restaurants', [CustomerController::class, 'feed'])->name('feed');
 Route::get('/restaurants/{id}', [CustomerController::class, 'store'])->whereNumber('id')->name('store');
+Route::post('/favoris/restaurant/{store}', [CustomerController::class, 'toggleFavoriteStore'])->middleware('auth')->name('favorites.store.toggle');
+Route::post('/favoris/produit/{product}', [CustomerController::class, 'toggleFavoriteProduct'])->middleware('auth')->name('favorites.product.toggle');
 Route::get('/panier', [OrderController::class, 'cart'])->name('cart');
 Route::post('/panier/ajouter', [OrderController::class, 'addToCart'])->name('cart.add');
 Route::patch('/panier/{cartItem}', [OrderController::class, 'updateCart'])->name('cart.update');
 Route::delete('/panier/{cartItem}', [OrderController::class, 'removeFromCart'])->name('cart.remove');
 Route::post('/panier/vider', [OrderController::class, 'clearCart'])->name('cart.clear');
+Route::post('/panier/promo', [OrderController::class, 'applyPromo'])->name('cart.promo.apply');
+Route::post('/panier/promo/retirer', [OrderController::class, 'removePromo'])->name('cart.promo.remove');
 Route::get('/commande', [OrderController::class, 'checkout'])->name('checkout');
 Route::post('/commande', [OrderController::class, 'placeOrder'])->name('orders.place');
 Route::get('/mes-commandes', [OrderController::class, 'orders'])->name('orders.index');
 Route::get('/mes-commandes/{order}', [OrderController::class, 'orderShow'])->name('orders.show');
 Route::post('/mes-commandes/{order}/annuler', [OrderController::class, 'cancelOrder'])->middleware('auth')->name('orders.cancel');
+Route::post('/mes-commandes/{order}/recommander', [OrderController::class, 'reorder'])->name('orders.reorder');
+Route::post('/mes-commandes/{order}/avis', [OrderController::class, 'storeReview'])->middleware('auth')->name('orders.review');
 Route::get('/commandes/{order}/live-tracking', [OrderController::class, 'liveTracking'])->name('orders.tracking.live');
+Route::get('/aide', [CustomerController::class, 'help'])->name('help');
+Route::post('/aide/reclamation', [CustomerController::class, 'storeComplaint'])->middleware('auth')->name('complaints.store');
 Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->middleware('auth')->name('notifications.read');
 Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->middleware('auth')->name('notifications.readAll');
 Route::get('/compte', [CustomerController::class, 'account'])->name('account');
@@ -77,6 +85,9 @@ Route::prefix('partenaire')->middleware(['auth', 'role:partner'])->group(functio
     Route::delete('/produits/{product}', [PartnerController::class, 'productDestroy'])->name('partner.products.destroy');
     Route::post('/produits/{product}/toggle', [PartnerController::class, 'toggleProduct'])->name('partner.products.toggle');
     Route::post('/magasin/{store}/toggle', [PartnerController::class, 'toggleStoreStatus'])->name('partner.store.toggle');
+    Route::post('/magasin/parametres', [PartnerController::class, 'updateStoreSettings'])->name('partner.store.settings');
+    Route::post('/promos', [PartnerController::class, 'storePromoCode'])->name('partner.promos.store');
+    Route::post('/promos/{promo}/toggle', [PartnerController::class, 'togglePromoCode'])->name('partner.promos.toggle');
     Route::get('/livreurs', [PartnerController::class, 'couriers'])->name('partner.couriers');
 });
 
@@ -136,6 +147,10 @@ Route::prefix('ops')->middleware(['auth', 'role:ops,admin,finance'])->group(func
 
     Route::get('/clients', [OpsController::class, 'customers'])->name('ops.customers');
     Route::post('/incidents/{incident}/resolve', [OpsController::class, 'resolveIncident'])->name('ops.incidents.resolve');
+    Route::post('/reclamations/{complaint}/resoudre', [OpsController::class, 'resolveComplaint'])->name('ops.complaints.resolve');
+    Route::post('/promos', [OpsController::class, 'storePromoCode'])->name('ops.promos.store');
+    Route::post('/promos/{promo}/toggle', [OpsController::class, 'togglePromoCode'])->name('ops.promos.toggle');
+    Route::get('/rapports/export', [OpsController::class, 'exportReport'])->name('ops.reports.export');
 
     Route::get('/grand-livre', [OpsController::class, 'ledger'])->name('ops.ledger');
     Route::get('/versements', [OpsController::class, 'payouts'])->name('ops.payouts');

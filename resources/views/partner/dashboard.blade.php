@@ -184,10 +184,21 @@
                 <div style="display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:{{ $meta['eligible'] ? '#F3F8F1' : '#FAF8F5' }};opacity:{{ $meta['eligible'] ? '1' : '0.75' }};font-size:12.5px">
                     <span>{{ $meta['icon'] }}</span>
                     <div>
-                        <div style="font-weight:700;color:var(--tx)">{{ $cr->name }}</div>
-                        <div class="mut" style="font-size:11.5px">
-                            {{ $meta['label'] }}@if($cr->phone) · <a href="tel:{{ $cr->phone }}" style="color:inherit">{{ $cr->phone }}</a>@endif
-                        </div>
+                    <div style="font-weight:700;color:var(--tx)">
+                        {{ $cr->name }}
+                        @if(!empty($cr->suggested_best))
+                            <span class="bd g" style="font-size:10px;margin-left:4px">⭐ Recommandé</span>
+                        @endif
+                    </div>
+                    <div class="mut" style="font-size:11.5px">
+                        {{ $meta['label'] }}
+                        @if(isset($cr->suggested_distance_km) && $cr->suggested_distance_km !== null)
+                            · ~{{ $cr->suggested_distance_km }} km (~{{ $cr->suggested_eta_min ?? 5 }} min)
+                        @endif
+                        @if($cr->phone)
+                            · <a href="tel:{{ $cr->phone }}" style="color:inherit">{{ $cr->phone }}</a>
+                        @endif
+                    </div>
                     </div>
                 </div>
             @endforeach
@@ -213,6 +224,9 @@
             <div class="order-card-header">
                 <div>
                     <strong style="font-size:17px">#{{ $order->ref }}</strong>
+                    <span class="bd {{ $order->fulfillment_type === 'takeaway' ? 'g' : ($order->fulfillment_type === 'scheduled' ? 'o' : 'x') }}" style="font-size:11px;margin-left:6px">
+                        {{ $order->fulfillmentLabel() }}
+                    </span>
                     <span class="mut" style="font-size:13px">· Client : <b>{{ $order->user->name ?? 'Client' }}</b> ({{ $order->delivery_phone }})</span>
                 </div>
                 <div style="text-align:right">
@@ -247,10 +261,12 @@
                         <option value="35">⏱️ 35 min</option>
                         <option value="45">⏱️ 45 min</option>
                     </select>
-                    <select name="courier_id" class="f" style="padding:6px 8px;font-size:13px;border-radius:8px">
-                        <option value="">🛵 Livreur disponible (facultatif)</option>
-                        @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'storeZoneId' => $store->zone_id])
-                    </select>
+                    @if($order->fulfillment_type !== 'takeaway')
+                        <select name="courier_id" class="f" style="padding:6px 8px;font-size:13px;border-radius:8px">
+                            <option value="">🛵 Livreur disponible (facultatif)</option>
+                            @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'storeZoneId' => $store->zone_id])
+                        </select>
+                    @endif
                     <button class="btn olive" type="submit" style="font-weight:700">
                         ✓ Confirmer la commande
                     </button>
@@ -314,7 +330,13 @@
                     </div>
                 @endif
 
-                @include('partner.partials.courier-badge', ['order' => $ord])
+                @if($ord->fulfillment_type === 'takeaway')
+                    <div style="padding:6px 10px;background:#F3F8F1;border:1px solid #C8DEC0;border-radius:8px;font-size:12px;margin-bottom:8px">
+                        🛍️ <strong>À emporter (Click & Collect)</strong> — le client vient récupérer au comptoir
+                    </div>
+                @else
+                    @include('partner.partials.courier-badge', ['order' => $ord])
+                @endif
 
                 <div class="order-actions-bar" style="display:flex;flex-direction:column;gap:8px">
                     <form method="POST" action="{{ route('partner.orders.ready', $ord) }}" style="width:100%">
@@ -324,17 +346,24 @@
                         </button>
                     </form>
 
-                    {{-- Sortir pour livraison avec assignation du livreur --}}
-                    <form method="POST" action="{{ route('partner.orders.dispatch', $ord) }}" style="display:flex;gap:6px;align-items:center;background:#F9F8F5;padding:8px;border-radius:8px;border:1px solid var(--line);width:100%">
-                        @csrf
-                        <select name="courier_id" class="f" required style="flex:1;padding:6px 8px;font-size:12.5px;font-weight:600">
-                            <option value="">-- Sélectionner livreur --</option>
-                            @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $ord->courier_id, 'storeZoneId' => $store->zone_id])
-                        </select>
-                        <button class="btn olive sm" type="submit" style="white-space:nowrap;font-weight:700">
-                            🛵 Envoyer avec ce livreur
-                        </button>
-                    </form>
+                    @if($ord->fulfillment_type === 'takeaway')
+                        <form method="POST" action="{{ route('partner.orders.deliver', $ord) }}" style="width:100%">
+                            @csrf
+                            <button class="btn olive sm block" type="submit">✓ Remise au client (Terminer)</button>
+                        </form>
+                    @else
+                        {{-- Sortir pour livraison avec assignation du livreur --}}
+                        <form method="POST" action="{{ route('partner.orders.dispatch', $ord) }}" style="display:flex;gap:6px;align-items:center;background:#F9F8F5;padding:8px;border-radius:8px;border:1px solid var(--line);width:100%">
+                            @csrf
+                            <select name="courier_id" class="f" required style="flex:1;padding:6px 8px;font-size:12.5px;font-weight:600">
+                                <option value="">-- Sélectionner livreur --</option>
+                                @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $ord->courier_id, 'storeZoneId' => $store->zone_id])
+                            </select>
+                            <button class="btn olive sm" type="submit" style="white-space:nowrap;font-weight:700">
+                                🛵 Envoyer avec ce livreur
+                            </button>
+                        </form>
+                    @endif
                 </div>
             </div>
         @empty
@@ -367,19 +396,29 @@
                     @endforeach
                 </div>
 
-                @include('partner.partials.courier-badge', ['order' => $ord])
+                @if($ord->fulfillment_type === 'takeaway')
+                    <div style="padding:6px 10px;background:#F3F8F1;border:1px solid #C8DEC0;border-radius:8px;font-size:12px;margin-bottom:8px">
+                        🛍️ <strong>À emporter (Click & Collect)</strong> — prêt pour le client
+                    </div>
+                    <form method="POST" action="{{ route('partner.orders.deliver', $ord) }}" style="margin-bottom:8px">
+                        @csrf
+                        <button class="btn olive sm block" type="submit">✓ Remise au client (Terminer)</button>
+                    </form>
+                @else
+                    @include('partner.partials.courier-badge', ['order' => $ord])
 
-                {{-- Remettre au coursier et expédier au client --}}
-                <form method="POST" action="{{ route('partner.orders.dispatch', $ord) }}" style="display:flex;gap:6px;align-items:center;background:#F9F8F5;padding:8px;border-radius:8px;border:1px solid var(--line);margin-bottom:8px">
-                    @csrf
-                    <select name="courier_id" class="f" required style="flex:1;padding:6px 8px;font-size:12.5px;font-weight:600">
-                        <option value="">-- Sélectionner livreur --</option>
-                        @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $ord->courier_id])
-                    </select>
-                    <button class="btn olive sm" type="submit" style="white-space:nowrap;font-weight:700">
-                        🛵 Envoyer avec ce livreur
-                    </button>
-                </form>
+                    {{-- Remettre au coursier et expédier au client --}}
+                    <form method="POST" action="{{ route('partner.orders.dispatch', $ord) }}" style="display:flex;gap:6px;align-items:center;background:#F9F8F5;padding:8px;border-radius:8px;border:1px solid var(--line);margin-bottom:8px">
+                        @csrf
+                        <select name="courier_id" class="f" required style="flex:1;padding:6px 8px;font-size:12.5px;font-weight:600">
+                            <option value="">-- Sélectionner livreur --</option>
+                            @include('partner.partials.courier-options', ['couriers' => $activeCouriers, 'selectedId' => $ord->courier_id, 'storeZoneId' => $store->zone_id])
+                        </select>
+                        <button class="btn olive sm" type="submit" style="white-space:nowrap;font-weight:700">
+                            🛵 Envoyer avec ce livreur
+                        </button>
+                    </form>
+                @endif
 
                 <a href="{{ route('partner.orders.show', $ord->id) }}" class="btn ghost sm block">
                     Détails de la commande

@@ -9,6 +9,8 @@
             <span style="display:inline-block;width:8px;height:8px;background:#28a745;border-radius:50%;box-shadow:0 0 6px #28a745;animation:pulse-dot 1.5s infinite;"></span>
             Temps Réel (Sync 6s)
         </span>
+        <x-btn variant="ghost" :href="route('ops.reports.export')">📥 Export Excel (CSV)</x-btn>
+        <button type="button" class="btn ghost sm" onclick="window.print()">🖨️ Imprimer / PDF</button>
         <x-btn :href="route('ops.dispatch')">🗺️ Ouvrir la carte Dispatch</x-btn>
     </x-slot>
 </x-title>
@@ -20,6 +22,13 @@
 @endif
 
 <div class="grid g4">
+    <x-stat label="Total commandes" :value="$totalOrdersCount ?? 0" :sub="'Nouv: ' . ($newOrdersCount ?? 0) . ' · En cours: ' . ($activeOrdersCount ?? 0) . ' · Annul.: ' . ($cancelledOrdersCount ?? 0)" />
+    <x-stat label="Revenus du jour / mois" :value="\App\Support\Money::tnd($dailyRevenueMillimes ?? 0)" :sub="'Mois : ' . \App\Support\Money::tnd($monthlyRevenueMillimes ?? 0)" class="hot" />
+    <x-stat label="Réseau actif" :value="($activeStoresCount ?? 0) . ' restos · ' . ($availableCouriersCount ?? 0) . ' livreurs'" :sub="($registeredCustomersCount ?? 0) . ' clients inscrits'" />
+    <x-stat label="Perf. & Réclamations" :value="($avgPrepMinutes ?? 15) . ' / ' . ($avgDeliveryMinutes ?? 30) . ' min'" :sub="'Prép / Livr · Annul: ' . ($cancellationRate ?? 0) . '% · SAV: ' . ($openComplaintsCount ?? 0)" />
+</div>
+
+<div class="grid g4" style="margin-top:12px">
     <x-stat label="Livrées aujourd’hui" :value="$deliveredToday" sub="Commandes complétées" class="hot" />
     <x-stat label="Taux d’acceptation" :value="$acceptanceRate . ' %'" sub="Cible standard ≥ 95 %" />
     <x-stat label="Délai médian" :value="$medianDelayMinutes . ' min'" sub="Création → Livraison au client" />
@@ -163,6 +172,63 @@
         </x-table>
     @endif
 </x-card>
+
+<div class="cols" style="margin-top:16px">
+    <x-card>
+        <h2>🏆 Top Restaurants & Plats</h2>
+        @if(isset($topStores) && $topStores->isNotEmpty())
+            <div style="font-size:13px;font-weight:700;margin-bottom:6px">Restaurants les plus commandés</div>
+            @foreach($topStores as $ts)
+                <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px">
+                    <span>{{ $ts->emoji }} <b>{{ $ts->name }}</b></span>
+                    <span class="mut">{{ $ts->orders_count }} commande(s) · ★ {{ number_format((float) $ts->rating_avg, 1) }}</span>
+                </div>
+            @endforeach
+        @endif
+        @if(isset($topProducts) && $topProducts->isNotEmpty())
+            <div style="font-size:13px;font-weight:700;margin:12px 0 6px">Produits les plus vendus</div>
+            @foreach($topProducts as $tp)
+                <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px">
+                    <span>{{ $tp->product_name }}</span>
+                    <b>{{ $tp->total_qty }} vendu(s)</b>
+                </div>
+            @endforeach
+        @endif
+    </x-card>
+
+    <x-card>
+        <h2>🎟️ Codes Promo Plateforme</h2>
+        <form method="POST" action="{{ route('ops.promos.store') }}" style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+            @csrf
+            <input type="text" name="code" placeholder="Code (ex: WELCOME10)" required style="width:140px;text-transform:uppercase">
+            <select name="type" style="width:130px">
+                <option value="percent">% Réduction</option>
+                <option value="fixed">Montant fixe</option>
+                <option value="free_delivery">Livr. gratuite</option>
+            </select>
+            <input type="number" step="0.1" min="0" name="value" value="10" required style="width:75px">
+            <label class="ck" style="font-size:12px"><input type="checkbox" name="first_order_only" value="1"><span>1ère cmd</span></label>
+            <button type="submit" class="btn sm olive">+ Créer</button>
+        </form>
+        @if(isset($promos) && $promos->isNotEmpty())
+            <div style="display:flex;flex-direction:column;gap:6px">
+                @foreach($promos as $pr)
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:#f9f6f0;border-radius:8px;font-size:12.5px">
+                        <span>
+                            <strong>{{ $pr->code }}</strong> · {{ $pr->summaryLabel() }}
+                            @if($pr->first_order_only)<span class="bd x" style="font-size:10px">Nouveau client</span>@endif
+                            <span class="mut">({{ $pr->used_count }} util.)</span>
+                        </span>
+                        <form method="POST" action="{{ route('ops.promos.toggle', $pr) }}">
+                            @csrf
+                            <button type="submit" class="btn sm {{ $pr->is_active ? 'olive' : 'ghost' }}">{{ $pr->is_active ? 'Actif' : 'Inactif' }}</button>
+                        </form>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    </x-card>
+</div>
 
 @push('scripts')
 <script>

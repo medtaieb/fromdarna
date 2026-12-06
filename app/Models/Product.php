@@ -16,15 +16,21 @@ class Product extends Model
         'name',
         'description',
         'price_millimes',
+        'promo_price_millimes',
+        'promo_starts_at',
+        'promo_ends_at',
         'is_available',
         'image',
         'sort_order',
     ];
 
     protected $casts = [
-        'price_millimes' => 'integer',
-        'is_available' => 'boolean',
-        'sort_order' => 'integer',
+        'price_millimes'       => 'integer',
+        'promo_price_millimes' => 'integer',
+        'promo_starts_at'      => 'datetime',
+        'promo_ends_at'        => 'datetime',
+        'is_available'         => 'boolean',
+        'sort_order'           => 'integer',
     ];
 
     public function category(): BelongsTo
@@ -35,6 +41,26 @@ class Product extends Model
     public function options(): HasMany
     {
         return $this->hasMany(ProductOption::class)->orderBy('sort_order');
+    }
+
+    public function hasActivePromo(): bool
+    {
+        if (!$this->promo_price_millimes || $this->promo_price_millimes >= $this->price_millimes) {
+            return false;
+        }
+        $now = now();
+        if ($this->promo_starts_at && $now->isBefore($this->promo_starts_at)) {
+            return false;
+        }
+        if ($this->promo_ends_at && $now->isAfter($this->promo_ends_at)) {
+            return false;
+        }
+        return true;
+    }
+
+    public function effectivePriceMillimes(): int
+    {
+        return $this->hasActivePromo() ? (int) $this->promo_price_millimes : (int) $this->price_millimes;
     }
 
     public function store(): BelongsTo

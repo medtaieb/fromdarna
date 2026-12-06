@@ -129,22 +129,77 @@
 
         <x-card>
             <h2>Détail de la commande</h2>
+            <div class="mut" style="font-size:12.5px;margin-bottom:8px">
+                Mode : <b>{{ $order->fulfillmentLabel() }}</b> · Paiement : <b>{{ strtoupper($order->payment_method) }}</b> ({{ $order->payment_status }})
+                @if($order->distance_km !== null) · 📍 {{ $order->distance_km }} km @endif
+            </div>
             @foreach($order->items as $item)
                 <div class="sum">
-                    <span>{{ $item->quantity }} × {{ $item->product_name }}</span>
+                    <span>
+                        {{ $item->quantity }} × {{ $item->product_name }}
+                        @if(!empty($item->options_json))
+                            <small class="mut">({{ collect(is_string($item->options_json) ? json_decode($item->options_json, true) : $item->options_json)->pluck('name')->implode(', ') }})</small>
+                        @endif
+                    </span>
                     <span>{{ \App\Support\Money::tnd($item->line_total_millimes) }}</span>
                 </div>
             @endforeach
             <div class="sum"><span>Livraison ({{ $order->zone->name }})</span><span>{{ \App\Support\Money::tnd($order->delivery_fee_millimes) }}</span></div>
-            <div class="sum t"><span>Total payé en cash</span><span>{{ \App\Support\Money::tnd($order->total_millimes) }}</span></div>
+            @if(($order->discount_millimes ?? 0) > 0)
+                <div class="sum" style="color:#2E7D32"><span>Remise ({{ $order->promo_code }})</span><span>− {{ \App\Support\Money::tnd($order->discount_millimes) }}</span></div>
+            @endif
+            <div class="sum t"><span>Total ({{ strtoupper($order->payment_method) }})</span><span>{{ \App\Support\Money::tnd($order->total_millimes) }}</span></div>
 
             @if($order->delivery_landmark)
             <p class="mut" style="margin-top:8px;font-size:13px">
-                📍 Livré à : {{ $order->delivery_city }} · {{ $order->delivery_landmark }}
+                📍 Adresse : {{ $order->delivery_city }} · {{ $order->delivery_landmark }}
                 @if($order->delivery_building) · {{ $order->delivery_building }}@endif
             </p>
             @endif
         </x-card>
+
+        @if(Auth::check() && (int) $order->user_id === (int) Auth::id() && $order->status === 'DELIVERED')
+            <x-card>
+                <h2>⭐ Évaluer votre expérience</h2>
+                @if($order->review)
+                    <div class="al g" style="font-size:13.5px">
+                        <div>
+                            <div><b>Restaurant :</b> ★ {{ $order->review->store_rating }}/5 @if($order->review->courier_rating) · <b>Livreur :</b> ★ {{ $order->review->courier_rating }}/5 @endif</div>
+                            @if($order->review->comment)<div style="margin-top:4px">« {{ $order->review->comment }} »</div>@endif
+                        </div>
+                    </div>
+                @else
+                    <form method="POST" action="{{ route('orders.review', $order) }}" enctype="multipart/form-data" class="stack" style="gap:10px">
+                        @csrf
+                        <label class="f">
+                            Note du restaurant ({{ $order->store->name }}) *
+                            <select name="store_rating" required>
+                                <option value="5">★★★★★ (5/5 — Excellent)</option>
+                                <option value="4">★★★★☆ (4/5 — Très bien)</option>
+                                <option value="3">★★★☆☆ (3/5 — Correct)</option>
+                                <option value="2">★★☆☆☆ (2/5 — Moyen)</option>
+                                <option value="1">★☆☆☆☆ (1/5 — Décevant)</option>
+                            </select>
+                        </label>
+                        @if($order->courier_id)
+                            <label class="f">
+                                Note du livreur ({{ $order->courier?->name ?? 'Livreur' }})
+                                <select name="courier_rating">
+                                    <option value="5">★★★★★ (5/5 — Rapide et aimable)</option>
+                                    <option value="4">★★★★☆ (4/5 — Très bien)</option>
+                                    <option value="3">★★★☆☆ (3/5 — Correct)</option>
+                                    <option value="2">★★☆☆☆ (2/5 — Moyen)</option>
+                                    <option value="1">★☆☆☆☆ (1/5 — Problème)</option>
+                                </select>
+                            </label>
+                        @endif
+                        <textarea name="comment" placeholder="Partagez votre avis (goût, température, ponctualité...)" rows="2"></textarea>
+                        <label class="f" style="font-size:12.5px">Photo (optionnel) <input type="file" name="photo" accept="image/*"></label>
+                        <button type="submit" class="btn olive sm block">Envoyer mon avis ⭐</button>
+                    </form>
+                @endif
+            </x-card>
+        @endif
 
         @if(Auth::check() && (int) $order->user_id === (int) Auth::id() && $order->canCustomerCancel())
             <x-card style="border-left:4px solid #C41317">
@@ -162,6 +217,11 @@
             </x-card>
         @endif
 
+        <form method="POST" action="{{ route('orders.reorder', $order) }}">
+            @csrf
+            <button type="submit" class="btn olive block glow">🔄 Commander à nouveau</button>
+        </form>
+        <x-btn variant="ghost" :href="route('help')">📩 Signaler un problème / Réclamation</x-btn>
         <x-btn variant="ghost" :href="'https://wa.me/' . config('cooked.whatsapp', '21620000000')">Contacter le support WhatsApp</x-btn>
         <x-btn variant="ghost" :href="route('store', $order->store_id)" class="glow">Recommander chez {{ $order->store->name }}</x-btn>
     </div>

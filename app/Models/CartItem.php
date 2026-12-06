@@ -20,7 +20,8 @@ class CartItem extends Model
     ];
 
     protected $casts = [
-        'quantity' => 'integer',
+        'quantity'     => 'integer',
+        'options_json' => 'array',
     ];
 
     public function product(): BelongsTo
@@ -33,9 +34,27 @@ class CartItem extends Model
         return $this->belongsTo(User::class);
     }
 
-    /** Montant total de la ligne en millimes */
+    public function optionsSumMillimes(): int
+    {
+        $opts = is_array($this->options_json) ? $this->options_json : [];
+        $sum = 0;
+        foreach ($opts as $opt) {
+            $sum += (int) ($opt['price_millimes'] ?? 0);
+        }
+        return $sum;
+    }
+
+    public function getUnitPriceWithOptionsAttribute(): int
+    {
+        if (!$this->product) {
+            return 0;
+        }
+        return $this->product->effectivePriceMillimes() + $this->optionsSumMillimes();
+    }
+
+    /** Montant total de la ligne en millimes (prix effectif + suppléments) */
     public function getLineTotalAttribute(): int
     {
-        return $this->product ? ($this->product->price_millimes * $this->quantity) : 0;
+        return $this->unit_price_with_options * $this->quantity;
     }
 }

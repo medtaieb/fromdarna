@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Order;
 use App\Models\PortalNotification;
 use App\Models\Product;
+use App\Models\PromoCode;
 use App\Models\Store;
 use App\Models\User;
 use App\Support\Money;
@@ -29,13 +30,13 @@ class PartnerController extends Controller
     }
 
     /**
-     * Liste complète de la flotte des livreurs triés par disponibilité pour ce restaurant
+     * Liste complète de la flotte des livreurs triés intelligemment par disponibilité, zone et distance GPS
      */
     protected function getFleetCouriersForStore(Store $store)
     {
         $storeZoneId = $store->zone_id;
 
-        return User::where('role', 'courier')
+        $couriers = User::where('role', 'courier')
             ->where('status', 'active')
             ->with(['courierLocation', 'courierApplication.zone'])
             ->withCount([
@@ -44,11 +45,29 @@ class PartnerController extends Controller
                 },
             ])
             ->get()
+            ->each(function ($courier) use ($store) {
+                $distKm = $store->distanceKmFrom(
+                    $courier->courierLocation?->latitude ? (float) $courier->courierLocation->latitude : null,
+                    $courier->courierLocation?->longitude ? (float) $courier->courierLocation->longitude : null
+                );
+                $courier->suggested_distance_km = $distKm;
+                $courier->suggested_eta_min = $distKm !== null ? max(2, (int) round($distKm * 3) + 2) : null;
+                $courier->suggested_best = false;
+            })
             ->sortBy(function ($courier) use ($storeZoneId) {
                 $meta = $courier->courierAvailabilityMeta($storeZoneId);
-                return sprintf('%d-%s', $meta['rank'], mb_strtolower($courier->name));
+                $dist = $courier->suggested_distance_km ?? 999.0;
+                return sprintf('%d-%07.2f-%s', $meta['rank'], $dist, mb_strtolower($courier->name));
             })
             ->values();
+
+        // Marquer le meilleur livreur suggéré pour ce restaurant
+        $firstEligible = $couriers->first(fn($c) => $c->courierAvailabilityMeta($storeZoneId)['eligible']);
+        if ($firstEligible) {
+            $firstEligible->suggested_best = true;
+        }
+
+        return $couriers;
     }
 
     /**
@@ -673,7 +692,88 @@ class PartnerController extends Controller
         }
 
         $store->load('categories.products.options');
-        return view('partner.products', compact('store'));
+        $promos = PromoCode::where('store_id', $store->id)->latest()->get();
+
+        return view('partner.products', compact('store', 'promos'));
+    }
+
+    /**
+     * Mettre à jour les horaires, montant minimum, Takeaway et Livraison programmée
+     */
+    public function updateStoreSettings(Request $request)
+    {
+        $store = $this->getActiveStore();
+        if (!$store) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'opening_time'  => 'required|date_format:H:i',
+            'closing_time'  => 'required|date_format:H:i',
+            'min_order_tnd' => 'nullable|numeric|min:0',
+        ]);
+
+        $store->update([
+            'opening_time'       => $validated['opening_time'],
+            'closing_time'       => $validated['closing_time'],
+            'min_order_millimes' => isset($validated['min_order_tnd']) ? Money::parseToMillimes($validated['min_order_tnd']) : 0,
+            'allows_takeaway'    => $request->boolean('allows_takeaway'),
+            'allows_scheduled'   => $request->boolean('allows_scheduled'),
+        ]);
+
+        return back()->with('success', 'Paramètres du restaurant enregistrés.');
+    }
+
+    /**
+     * Créer un code promo spécifique au restaurant
+     */
+    public function storePromoCode(Request $request)
+    {
+        $store = $this->getActiveStore();
+        if (!$store) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'code'              => 'required|string|max:40|unique:promo_codes,code',
+            'type'              => 'required|in:percent,fixed,free_delivery',
+            'value'             => 'required|numeric|min:0',
+            'min_order_tnd'     => 'nullable|numeric|min:0',
+            'max_uses'          => 'nullable|integer|min:1',
+            'ends_at'           => 'nullable|date',
+        ]);
+
+        $val = $validated['type'] === 'fixed'
+            ? Money::parseToMillimes($validated['value'])
+            : (int) $validated['value'];
+
+        PromoCode::create([
+            'code'               => strtoupper(trim($validated['code'])),
+            'store_id'           => $store->id,
+            'type'               => $validated['type'],
+            'value'              => $val,
+            'min_order_millimes' => isset($validated['min_order_tnd']) ? Money::parseToMillimes($validated['min_order_tnd']) : 0,
+            'max_uses'           => $validated['max_uses'] ?? null,
+            'ends_at'            => $validated['ends_at'] ?? null,
+            'is_active'          => true,
+            'created_by'         => Auth::id(),
+        ]);
+
+        return back()->with('success', 'Code promo « ' . strtoupper(trim($validated['code'])) . ' » créé !');
+    }
+
+    /**
+     * Activer / Désactiver un code promo du restaurant
+     */
+    public function togglePromoCode(PromoCode $promo)
+    {
+        $store = $this->getActiveStore();
+        if (!$store || (int) $promo->store_id !== (int) $store->id) {
+            abort(403);
+        }
+
+        $promo->update(['is_active' => !$promo->is_active]);
+        return back()->with('info', "Code promo « {$promo->code} » " . ($promo->is_active ? 'activé' : 'désactivé') . '.');
     }
 
     /**
@@ -778,26 +878,33 @@ class PartnerController extends Controller
         }
 
         $validated = $request->validate([
-            'category_id'  => 'required|exists:categories,id',
-            'name'         => 'required|string|max:100',
-            'description'  => 'nullable|string|max:255',
-            'price_tnd'    => 'required|numeric|min:0.1',
-            'is_available' => 'nullable|boolean',
+            'category_id'     => 'required|exists:categories,id',
+            'name'            => 'required|string|max:100',
+            'description'     => 'nullable|string|max:255',
+            'price_tnd'       => 'required|numeric|min:0.1',
+            'promo_price_tnd' => 'nullable|numeric|min:0.1',
+            'promo_starts_at' => 'nullable|date',
+            'promo_ends_at'   => 'nullable|date',
+            'is_available'    => 'nullable|boolean',
         ]);
 
         // Vérifier que la catégorie appartient bien à ce restaurant
         $category = Category::where('store_id', $store->id)->findOrFail($validated['category_id']);
 
         $priceMillimes = Money::parseToMillimes($validated['price_tnd']);
+        $promoMillimes = !empty($validated['promo_price_tnd']) ? Money::parseToMillimes($validated['promo_price_tnd']) : null;
         $sort = Product::where('category_id', $category->id)->count() + 1;
 
         Product::create([
-            'category_id'    => $category->id,
-            'name'           => $validated['name'],
-            'description'    => $validated['description'] ?? null,
-            'price_millimes' => $priceMillimes,
-            'is_available'   => $request->boolean('is_available', true),
-            'sort_order'     => $sort,
+            'category_id'          => $category->id,
+            'name'                 => $validated['name'],
+            'description'          => $validated['description'] ?? null,
+            'price_millimes'       => $priceMillimes,
+            'promo_price_millimes' => $promoMillimes,
+            'promo_starts_at'      => $validated['promo_starts_at'] ?? null,
+            'promo_ends_at'        => $validated['promo_ends_at'] ?? null,
+            'is_available'         => $request->boolean('is_available', true),
+            'sort_order'           => $sort,
         ]);
 
         return back()->with('success', "Plat « {$validated['name']} » ajouté avec succès (" . Money::tnd($priceMillimes) . ") !");
@@ -814,21 +921,28 @@ class PartnerController extends Controller
         }
 
         $validated = $request->validate([
-            'category_id'  => 'required|exists:categories,id',
-            'name'         => 'required|string|max:100',
-            'description'  => 'nullable|string|max:255',
-            'price_tnd'    => 'required|numeric|min:0.1',
-            'is_available' => 'nullable|boolean',
+            'category_id'     => 'required|exists:categories,id',
+            'name'            => 'required|string|max:100',
+            'description'     => 'nullable|string|max:255',
+            'price_tnd'       => 'required|numeric|min:0.1',
+            'promo_price_tnd' => 'nullable|numeric|min:0.1',
+            'promo_starts_at' => 'nullable|date',
+            'promo_ends_at'   => 'nullable|date',
+            'is_available'    => 'nullable|boolean',
         ]);
 
         $priceMillimes = Money::parseToMillimes($validated['price_tnd']);
+        $promoMillimes = !empty($validated['promo_price_tnd']) ? Money::parseToMillimes($validated['promo_price_tnd']) : null;
 
         $product->update([
-            'category_id'    => $validated['category_id'],
-            'name'           => $validated['name'],
-            'description'    => $validated['description'] ?? null,
-            'price_millimes' => $priceMillimes,
-            'is_available'   => $request->boolean('is_available', true),
+            'category_id'          => $validated['category_id'],
+            'name'                 => $validated['name'],
+            'description'          => $validated['description'] ?? null,
+            'price_millimes'       => $priceMillimes,
+            'promo_price_millimes' => $promoMillimes,
+            'promo_starts_at'      => $validated['promo_starts_at'] ?? null,
+            'promo_ends_at'        => $validated['promo_ends_at'] ?? null,
+            'is_available'         => $request->boolean('is_available', true),
         ]);
 
         return back()->with('success', "Plat « {$product->name} » mis à jour avec succès (" . Money::tnd($priceMillimes) . ").");

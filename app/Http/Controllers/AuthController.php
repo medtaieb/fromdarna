@@ -76,8 +76,13 @@ class AuthController extends Controller
             ]);
         }
 
+        $oldSessionId = $request->session()->getId();
         Auth::login($user, true);
         $request->session()->regenerate();
+        $newSessionId = $request->session()->getId();
+
+        \App\Models\CartItem::where('session_id', $oldSessionId)
+            ->update(['session_id' => $newSessionId, 'user_id' => $user->id]);
 
         return redirect()->intended(route('feed'))->with('success', "Bienvenue {$user->name} ! Connexion réussie.");
     }

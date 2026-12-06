@@ -32,13 +32,13 @@ class CourierController extends Controller
         $courierLocation = $user->courierLocation;
         if (!$courierLocation) {
             $courierLocation = CourierLocation::create([
-                'user_id'      => $user->id,
-                'latitude'     => 36.6175,
-                'longitude'    => 10.4990,
-                'heading'      => 0,
-                'speed'        => 0,
-                'battery'      => 100,
-                'is_online'    => true,
+                'user_id' => $user->id,
+                'latitude' => 36.6175,
+                'longitude' => 10.4990,
+                'heading' => 0,
+                'speed' => 0,
+                'battery' => 100,
+                'is_online' => true,
                 'last_ping_at' => now(),
             ]);
         }
@@ -69,6 +69,9 @@ class CourierController extends Controller
         $cashPercent = min(100, round(($heldCash / $cashLimit) * 100));
         $isLimitExceeded = $user->isCashLimitExceeded();
         $todayEarnings = $user->getTodayEarningsMillimes();
+        $completedDeliveriesCount = Order::where('courier_id', $user->id)->where('status', 'DELIVERED')->count();
+        $totalEarnings = $completedDeliveriesCount * 2500;
+        $averageRating = $user->courierAverageRating();
 
         $notifications = PortalNotification::where('audience', 'courier')
             ->where('user_id', $user->id)
@@ -88,6 +91,9 @@ class CourierController extends Controller
             'cashPercent',
             'isLimitExceeded',
             'todayEarnings',
+            'completedDeliveriesCount',
+            'totalEarnings',
+            'averageRating',
             'notifications'
         ));
     }
@@ -105,9 +111,9 @@ class CourierController extends Controller
         CourierLocation::updateOrCreate(
             ['user_id' => $user->id],
             [
-                'latitude'     => $loc?->latitude ?? 36.6175,
-                'longitude'    => $loc?->longitude ?? 10.4990,
-                'is_online'    => $newOnline,
+                'latitude' => $loc?->latitude ?? 36.6175,
+                'longitude' => $loc?->longitude ?? 10.4990,
+                'is_online' => $newOnline,
                 'last_ping_at' => now(),
             ]
         );
@@ -154,30 +160,30 @@ class CourierController extends Controller
         $user = $this->getActiveCourier();
 
         $validated = $request->validate([
-            'latitude'  => 'required|numeric',
+            'latitude' => 'required|numeric',
             'longitude' => 'required|numeric',
-            'heading'   => 'nullable|numeric',
-            'speed'     => 'nullable|numeric',
-            'battery'   => 'nullable|integer',
+            'heading' => 'nullable|numeric',
+            'speed' => 'nullable|numeric',
+            'battery' => 'nullable|integer',
         ]);
 
         $loc = CourierLocation::updateOrCreate(
             ['user_id' => $user->id],
             [
-                'latitude'     => $validated['latitude'],
-                'longitude'    => $validated['longitude'],
-                'heading'      => $validated['heading'] ?? 0,
-                'speed'        => $validated['speed'] ?? 0,
-                'battery'      => $validated['battery'] ?? 80,
-                'is_online'    => true,
+                'latitude' => $validated['latitude'],
+                'longitude' => $validated['longitude'],
+                'heading' => $validated['heading'] ?? 0,
+                'speed' => $validated['speed'] ?? 0,
+                'battery' => $validated['battery'] ?? 80,
+                'is_online' => true,
                 'last_ping_at' => now(),
             ]
         );
 
         return response()->json([
-            'success'   => true,
+            'success' => true,
             'timestamp' => now()->toIso8601String(),
-            'location'  => $loc,
+            'location' => $loc,
         ]);
     }
 
@@ -213,8 +219,8 @@ class CourierController extends Controller
 
             $previousDeliveryStatus = $order->delivery_status ?? $order->status;
             $order->update([
-                'courier_id'          => $user->id,
-                'delivery_status'     => 'ASSIGNED',
+                'courier_id' => $user->id,
+                'delivery_status' => 'ASSIGNED',
                 'courier_accepted_at' => now(),
             ]);
 
@@ -257,7 +263,7 @@ class CourierController extends Controller
             $previousDeliveryStatus = $order->delivery_status ?? $order->status;
 
             $order->update([
-                'courier_id'      => null,
+                'courier_id' => null,
                 'delivery_status' => null,
             ]);
 
@@ -287,7 +293,7 @@ class CourierController extends Controller
         if ($status === 'ARRIVED_AT_STORE') {
             $previous = $order->delivery_status ?? $order->status;
             $order->update([
-                'delivery_status'     => 'ARRIVED_AT_STORE',
+                'delivery_status' => 'ARRIVED_AT_STORE',
                 'arrived_at_store_at' => now(),
             ]);
 
@@ -316,10 +322,10 @@ class CourierController extends Controller
         if ($status === 'PICKED_UP') {
             $previous = $order->delivery_status ?? $order->status;
             $order->update([
-                'courier_id'      => $order->courier_id ?: $user->id,
-                'status'          => 'PICKED_UP',
+                'courier_id' => $order->courier_id ?: $user->id,
+                'status' => 'PICKED_UP',
                 'delivery_status' => 'PICKED_UP',
-                'picked_up_at'    => now(),
+                'picked_up_at' => now(),
             ]);
 
             $order->recordHistory(
@@ -359,9 +365,9 @@ class CourierController extends Controller
         if ($status === 'EN_ROUTE_TO_CUSTOMER') {
             $previous = $order->delivery_status ?? $order->status;
             $order->update([
-                'status'                  => 'PICKED_UP',
-                'delivery_status'         => 'EN_ROUTE_TO_CUSTOMER',
-                'picked_up_at'            => $order->picked_up_at ?? now(),
+                'status' => 'PICKED_UP',
+                'delivery_status' => 'EN_ROUTE_TO_CUSTOMER',
+                'picked_up_at' => $order->picked_up_at ?? now(),
                 'departed_to_customer_at' => now(),
             ]);
 
@@ -392,8 +398,8 @@ class CourierController extends Controller
         if ($status === 'ARRIVED_AT_CUSTOMER') {
             $previous = $order->delivery_status ?? $order->status;
             $order->update([
-                'status'                 => 'PICKED_UP',
-                'delivery_status'        => 'ARRIVED_AT_CUSTOMER',
+                'status' => 'PICKED_UP',
+                'delivery_status' => 'ARRIVED_AT_CUSTOMER',
                 'arrived_at_customer_at' => now(),
             ]);
 
@@ -429,10 +435,10 @@ class CourierController extends Controller
 
             $previous = $order->delivery_status ?? $order->status;
             $order->update([
-                'status'          => 'DELIVERED',
+                'status' => 'DELIVERED',
                 'delivery_status' => 'DELIVERED',
-                'payment_status'  => 'paid',
-                'delivered_at'    => now(),
+                'payment_status' => 'paid',
+                'delivered_at' => now(),
             ]);
 
             $order->recordHistory(
@@ -490,10 +496,10 @@ class CourierController extends Controller
             ->latest('delivered_at')
             ->get();
 
-        $todayDeliveries = $deliveredOrders->filter(fn ($o) => $o->delivered_at && $o->delivered_at->isToday());
+        $todayDeliveries = $deliveredOrders->filter(fn($o) => $o->delivered_at && $o->delivered_at->isToday());
         $todayEarnings = $todayDeliveries->count() * 2500; // 2.500 TND par course
 
-        $weekDeliveries = $deliveredOrders->filter(fn ($o) => $o->delivered_at && $o->delivered_at->greaterThanOrEqualTo(now()->startOfWeek()));
+        $weekDeliveries = $deliveredOrders->filter(fn($o) => $o->delivered_at && $o->delivered_at->greaterThanOrEqualTo(now()->startOfWeek()));
         $weekEarnings = $weekDeliveries->count() * 2500;
 
         // Historique des remises de cash au QG
@@ -540,12 +546,12 @@ class CourierController extends Controller
         }
 
         $drop = CourierCashDrop::create([
-            'user_id'         => $user->id,
+            'user_id' => $user->id,
             'amount_millimes' => $heldCash,
-            'status'          => 'validated', // Validé automatiquement pour la démo / bureau
-            'reference'       => CourierCashDrop::generateRef(),
-            'notes'           => $request->input('notes', 'Remise de cash effectuée au bureau FromDarna Grombalia'),
-            'validated_at'    => now(),
+            'status' => 'validated', // Validé automatiquement pour la démo / bureau
+            'reference' => CourierCashDrop::generateRef(),
+            'notes' => $request->input('notes', 'Remise de cash effectuée au bureau FromDarna Grombalia'),
+            'validated_at' => now(),
         ]);
 
         return redirect()->route('courier.earnings')->with('success', "Remise de cash de " . \App\Support\Money::tnd($drop->amount_millimes) . " validée ! Référence : #{$drop->reference}. Votre plafond de 150 TND est remis à zéro.");
@@ -578,8 +584,8 @@ class CourierController extends Controller
         $user = $this->getActiveCourier();
 
         $validated = $request->validate([
-            'order_id'    => 'nullable|exists:orders,id',
-            'type'        => 'required|string|max:50',
+            'order_id' => 'nullable|exists:orders,id',
+            'type' => 'required|string|max:50',
             'description' => 'required|string|max:1000',
         ]);
 
@@ -591,11 +597,11 @@ class CourierController extends Controller
         }
 
         $incident = OrderIncident::create([
-            'courier_id'  => $user->id,
-            'order_id'    => $validated['order_id'] ?? null,
-            'type'        => $validated['type'],
+            'courier_id' => $user->id,
+            'order_id' => $validated['order_id'] ?? null,
+            'type' => $validated['type'],
             'description' => $validated['description'],
-            'status'      => 'open',
+            'status' => 'open',
         ]);
 
         if ($incident->order) {
@@ -648,19 +654,19 @@ class CourierController extends Controller
     public function submitApply(Request $request)
     {
         $validated = $request->validate([
-            'name'         => 'required|string|max:100',
-            'phone'        => 'required|string|min:8|max:20',
-            'email'        => 'nullable|email|max:100',
-            'zone_id'      => 'required|exists:zones,id',
+            'name' => 'required|string|max:100',
+            'phone' => 'required|string|min:8|max:20',
+            'email' => 'nullable|email|max:100',
+            'zone_id' => 'required|exists:zones,id',
             'vehicle_type' => 'required|in:scooter,moto,voiture,velo',
-            'cin_number'   => 'required|string|max:20',
-            'notes'        => 'nullable|string|max:1000',
+            'cin_number' => 'required|string|max:20',
+            'notes' => 'nullable|string|max:1000',
         ], [
-            'name.required'         => 'Veuillez indiquer votre nom complet.',
-            'phone.required'        => 'Le numéro de téléphone est obligatoire.',
-            'zone_id.required'      => 'Veuillez sélectionner votre ville / zone de livraison principale.',
+            'name.required' => 'Veuillez indiquer votre nom complet.',
+            'phone.required' => 'Le numéro de téléphone est obligatoire.',
+            'zone_id.required' => 'Veuillez sélectionner votre ville / zone de livraison principale.',
             'vehicle_type.required' => 'Veuillez préciser le moyen de transport utilisé.',
-            'cin_number.required'   => 'Le numéro de carte d\'identité nationale (CIN) est obligatoire.',
+            'cin_number.required' => 'Le numéro de carte d\'identité nationale (CIN) est obligatoire.',
         ]);
 
         $rawPhone = preg_replace('/\s+/', '', $validated['phone']);
@@ -693,15 +699,15 @@ class CourierController extends Controller
 
         // Création UNIQUE de la candidature (aucun compte utilisateur créé pour le moment)
         CourierApplication::create([
-            'user_id'      => null,
-            'zone_id'      => $validated['zone_id'],
-            'name'         => $validated['name'],
-            'phone'        => $rawPhone,
-            'email'        => $validated['email'] ?? null,
+            'user_id' => null,
+            'zone_id' => $validated['zone_id'],
+            'name' => $validated['name'],
+            'phone' => $rawPhone,
+            'email' => $validated['email'] ?? null,
             'vehicle_type' => $validated['vehicle_type'],
-            'cin_number'   => $validated['cin_number'],
-            'notes'        => $validated['notes'] ?? null,
-            'status'       => 'pending',
+            'cin_number' => $validated['cin_number'],
+            'notes' => $validated['notes'] ?? null,
+            'status' => 'pending',
         ]);
 
         return redirect()->route('courier.apply')

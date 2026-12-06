@@ -240,11 +240,11 @@
                         <option value="">Sélectionner un livreur...</option>
                         @foreach($couriers as $c)
                             @php
-                                $activeCount = $c->assignedOrders->count();
-                                $cashExceeded = $c->isCashLimitExceeded();
+                                $meta = $c->courierAvailabilityMeta($order->store?->zone_id);
+                                $dist = $order->store?->distanceKmFrom($c->courierLocation?->latitude, $c->courierLocation?->longitude);
                             @endphp
                             <option value="{{ $c->id }}" {{ $order->courier_id == $c->id ? 'selected' : '' }}>
-                                {{ $c->name }} ({{ $activeCount }} en cours, Cash: {{ \App\Support\Money::tnd($c->getHeldCashMillimes()) }}) {{ $cashExceeded ? '⚠️ PLAFOND DÉPASSÉ' : '' }}
+                                {{ $loop->first && $meta['eligible'] ? '⭐ Suggéré · ' : '' }}{{ $meta['short'] }} · {{ $c->name }}{{ $dist !== null ? ' (~' . $dist . ' km)' : '' }}
                             </option>
                         @endforeach
                     </select>

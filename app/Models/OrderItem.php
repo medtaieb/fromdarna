@@ -21,6 +21,7 @@ class OrderItem extends Model
         'unit_price_millimes'  => 'integer',
         'quantity'             => 'integer',
         'line_total_millimes'  => 'integer',
+        'options_json'         => 'array',
     ];
 
     public function order(): BelongsTo

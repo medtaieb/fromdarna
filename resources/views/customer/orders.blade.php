@@ -55,8 +55,14 @@
                 </td>
                 <td><b>{{ \App\Support\Money::tnd($o->total_millimes) }}</b></td>
                 <td><x-badge :type="$o->statusBadgeType()">{{ $o->statusLabel() }}</x-badge></td>
-                <td style="text-align:right">
-                    <x-btn variant="ghost" size="sm" :href="route('orders.show', $o->id)">Suivre</x-btn>
+                <td style="text-align:right;white-space:nowrap">
+                    <div style="display:inline-flex;gap:6px;align-items:center">
+                        <x-btn variant="ghost" size="sm" :href="route('orders.show', $o->id)">Suivre</x-btn>
+                        <form method="POST" action="{{ route('orders.reorder', $o->id) }}" style="display:inline">
+                            @csrf
+                            <button type="submit" class="btn sm olive" title="Commander à nouveau">🔄 Recommander</button>
+                        </form>
+                    </div>
                 </td>
             </tr>
         @endforeach

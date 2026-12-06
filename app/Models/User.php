@@ -92,6 +92,32 @@ class User extends Authenticatable
         return $this->hasMany(OrderIncident::class, 'courier_id');
     }
 
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
+
+    public function courierReviews(): HasMany
+    {
+        return $this->hasMany(Review::class, 'courier_id')->whereNotNull('courier_rating');
+    }
+
+    public function favorites(): HasMany
+    {
+        return $this->hasMany(Favorite::class);
+    }
+
+    public function complaints(): HasMany
+    {
+        return $this->hasMany(CustomerComplaint::class)->latest();
+    }
+
+    public function courierAverageRating(): ?float
+    {
+        $avg = $this->courierReviews()->avg('courier_rating');
+        return $avg ? round((float) $avg, 2) : null;
+    }
+
     /**
      * Montant total de cash détenu en main par le livreur (en millimes)
      */

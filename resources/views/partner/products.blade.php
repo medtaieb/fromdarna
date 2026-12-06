@@ -38,6 +38,55 @@
     </div>
 @endif
 
+{{-- ── PARAMÈTRES RESTAURANT & CODES PROMO ── --}}
+<div class="cols mb">
+    <x-card>
+        <h2>🕒 Horaires & Modes de commande</h2>
+        <form method="POST" action="{{ route('partner.store.settings') }}" class="stack" style="gap:10px">
+            @csrf
+            <div class="grid g3">
+                <label class="f" style="font-size:0.85rem">Ouverture <input type="time" name="opening_time" value="{{ $store->opening_time ?? '09:00' }}" required></label>
+                <label class="f" style="font-size:0.85rem">Fermeture <input type="time" name="closing_time" value="{{ $store->closing_time ?? '23:30' }}" required></label>
+                <label class="f" style="font-size:0.85rem">Min. commande (TND) <input type="number" step="0.1" min="0" name="min_order_tnd" value="{{ number_format(($store->min_order_millimes ?? 0) / 1000, 3, '.', '') }}"></label>
+            </div>
+            <div style="display:flex;gap:14px;flex-wrap:wrap">
+                <label class="ck"><input type="checkbox" name="allows_takeaway" value="1" {{ $store->allows_takeaway ? 'checked' : '' }}><span>🛍️ À emporter (Click & Collect)</span></label>
+                <label class="ck"><input type="checkbox" name="allows_scheduled" value="1" {{ $store->allows_scheduled ? 'checked' : '' }}><span>📅 Commandes programmées</span></label>
+            </div>
+            <button type="submit" class="btn sm olive" style="align-self:flex-start">Enregistrer les paramètres</button>
+        </form>
+    </x-card>
+
+    <x-card>
+        <h2>🎟️ Codes promo du restaurant</h2>
+        <form method="POST" action="{{ route('partner.promos.store') }}" style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+            @csrf
+            <input type="text" name="code" placeholder="Code (ex: DARNA15)" required style="width:130px;text-transform:uppercase">
+            <select name="type" style="width:130px">
+                <option value="percent">% Réduction</option>
+                <option value="fixed">Montant fixe (TND)</option>
+                <option value="free_delivery">Livraison gratuite</option>
+            </select>
+            <input type="number" step="0.1" min="0" name="value" value="10" placeholder="Valeur" required style="width:80px">
+            <input type="number" step="0.1" min="0" name="min_order_tnd" placeholder="Min. TND" style="width:85px">
+            <button type="submit" class="btn sm olive">+ Créer</button>
+        </form>
+        @if(isset($promos) && $promos->isNotEmpty())
+            <div style="display:flex;flex-direction:column;gap:6px">
+                @foreach($promos as $pr)
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:var(--bg2);border-radius:8px;font-size:12.5px">
+                        <span><strong>{{ $pr->code }}</strong> · {{ $pr->summaryLabel() }} ({{ $pr->used_count }} util.)</span>
+                        <form method="POST" action="{{ route('partner.promos.toggle', $pr) }}">
+                            @csrf
+                            <button type="submit" class="btn sm {{ $pr->is_active ? 'olive' : 'ghost' }}">{{ $pr->is_active ? 'Actif' : 'Inactif' }}</button>
+                        </form>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    </x-card>
+</div>
+
 {{-- ── FORMULAIRES : AJOUTER CATÉGORIE & AJOUTER PLAT ── --}}
 <div class="cols mb">
     {{-- Formulaire 1 : Ajouter une catégorie --}}
@@ -91,6 +140,21 @@
                     </div>
                 </div>
 
+                <div class="grid g3" style="margin-bottom:8px;">
+                    <div>
+                        <label style="font-size:0.85rem;font-weight:600;display:block;margin-bottom:4px;">Prix promo (TND, opt.)</label>
+                        <input type="number" name="promo_price_tnd" step="0.1" min="0.1" placeholder="Ex: 9.900" style="width:100%;">
+                    </div>
+                    <div>
+                        <label style="font-size:0.85rem;font-weight:600;display:block;margin-bottom:4px;">Début promo</label>
+                        <input type="datetime-local" name="promo_starts_at" style="width:100%;">
+                    </div>
+                    <div>
+                        <label style="font-size:0.85rem;font-weight:600;display:block;margin-bottom:4px;">Fin promo</label>
+                        <input type="datetime-local" name="promo_ends_at" style="width:100%;">
+                    </div>
+                </div>
+
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
                     <label class="ck" style="font-size:0.85rem;">
                         <input type="checkbox" name="is_available" value="1" checked>
@@ -126,9 +190,14 @@
                         <div style="flex:2;min-width:220px;">
                             <div style="display:flex;align-items:center;gap:8px;">
                                 <strong style="font-size:1.05rem;">{{ $item->name }}</strong>
-                                <span class="bd g" style="font-size:0.9rem;font-weight:700;">
-                                    {{ \App\Support\Money::tnd($item->price_millimes) }}
-                                </span>
+                                @if($item->hasActivePromo())
+                                    <span class="mut" style="text-decoration:line-through;font-size:0.85rem">{{ \App\Support\Money::tnd($item->price_millimes) }}</span>
+                                    <span class="bd r" style="font-size:0.9rem;font-weight:700;">🔥 {{ \App\Support\Money::tnd($item->promo_price_millimes) }}</span>
+                                @else
+                                    <span class="bd g" style="font-size:0.9rem;font-weight:700;">
+                                        {{ \App\Support\Money::tnd($item->price_millimes) }}
+                                    </span>
+                                @endif
                             </div>
                             @if ($item->description)
                                 <div class="mut" style="font-size:0.85rem;margin-top:2px;">{{ $item->description }}</div>

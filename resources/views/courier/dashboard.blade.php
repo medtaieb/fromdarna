@@ -88,6 +88,13 @@
 </div>
 @endif
 
+<div class="grid g4" style="margin-bottom:16px">
+    <x-stat label="Livraisons terminées" :value="$completedDeliveriesCount ?? 0" sub="Total historique" />
+    <x-stat label="Gains aujourd'hui" :value="\App\Support\Money::tnd($todayEarnings ?? 0)" sub="2,500 TND / course" />
+    <x-stat label="Gains cumulés" :value="\App\Support\Money::tnd($totalEarnings ?? 0)" sub="Historique complet" />
+    <x-stat label="Note moyenne" :value="$averageRating ? ('★ ' . number_format($averageRating, 1) . '/5') : '—'" sub="Évaluations clients" />
+</div>
+
 <div class="cols">
     {{-- Courses assignées par le restaurant --}}
     <x-card>

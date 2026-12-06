@@ -3,6 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Address;
+use App\Models\CustomerComplaint;
+use App\Models\Favorite;
+use App\Models\Order;
+use App\Models\PortalNotification;
+use App\Models\Product;
+use App\Models\Store;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,18 +25,42 @@ class CustomerController extends Controller
     {
         $category = $request->query('category', 'all');
         $zoneSlug = $request->query('zone');
+        $search   = trim((string) $request->query('q', ''));
+        $sort     = $request->query('sort', 'recommended');
+        $openOnly = $request->boolean('open');
+
         $zones = \App\Models\Zone::orderBy('name')->get();
-        $query = \App\Models\Store::with('zone');
+        $query = Store::with('zone');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('kind', 'like', "%{$search}%")
+                  ->orWhere('address', 'like', "%{$search}%")
+                  ->orWhereHas('products', fn($pq) => $pq->where('products.name', 'like', "%{$search}%"));
+            });
+        }
 
         if ($category === 'restaurants') {
-            $query->where(function($q) {
+            $query->where(function ($q) {
                 $q->where('kind', 'like', '%Cuisine%')
                   ->orWhere('kind', 'like', '%Grillades%')
                   ->orWhere('kind', 'like', '%Poisson%')
-                  ->orWhere('kind', 'like', '%Sandwich%');
+                  ->orWhere('kind', 'like', '%Sandwich%')
+                  ->orWhere('kind', 'like', '%Tunisien%');
+            });
+        } elseif ($category === 'pizza') {
+            $query->where(function ($q) {
+                $q->where('kind', 'like', '%Pizza%')
+                  ->orWhere('kind', 'like', '%Fast%')
+                  ->orWhere('kind', 'like', '%Burger%');
             });
         } elseif ($category === 'patisseries') {
-            $query->where('kind', 'like', '%Pâtisserie%');
+            $query->where(function ($q) {
+                $q->where('kind', 'like', '%Pâtisserie%')
+                  ->orWhere('kind', 'like', '%Gâteau%')
+                  ->orWhere('kind', 'like', '%Glace%');
+            });
         } elseif ($category === 'cafes') {
             $query->where('kind', 'like', '%Café%');
         }
@@ -39,18 +69,60 @@ class CustomerController extends Controller
             $query->whereHas('zone', fn($q) => $q->where('slug', $zoneSlug));
         }
 
-        $stores = $query->orderByDesc('is_open')->get();
+        if ($openOnly) {
+            $query->where('is_open', true);
+        }
 
-        // Trouver la zone active pour l'affichage
+        $stores = $query->get();
+
+        // Calcul de distance depuis l'adresse par défaut du client ou sa position GPS
+        $user = Auth::user();
+        $refAddr = $user?->defaultAddress ?? $user?->addresses()->latest()->first();
+        $userLat = $request->filled('lat') ? (float) $request->query('lat') : ($refAddr?->latitude ? (float) $refAddr->latitude : null);
+        $userLng = $request->filled('lng') ? (float) $request->query('lng') : ($refAddr?->longitude ? (float) $refAddr->longitude : null);
+
+        $stores->each(function (Store $s) use ($userLat, $userLng) {
+            $s->computed_distance_km = $s->distanceKmFrom($userLat, $userLng);
+        });
+
+        $stores = match ($sort) {
+            'rating'   => $stores->sortByDesc('rating_avg')->values(),
+            'eta'      => $stores->sortBy('avg_prep_minutes')->values(),
+            'fee'      => $stores->sortBy(fn($s) => $s->zone?->delivery_fee_millimes ?? 3000)->values(),
+            'distance' => $stores->sortBy(fn($s) => $s->computed_distance_km ?? 999)->values(),
+            default    => $stores->sortByDesc(fn($s) => ($s->is_open ? 100 : 0) + (float) $s->rating_avg)->values(),
+        };
+
         $activeZone = $zoneSlug ? $zones->firstWhere('slug', $zoneSlug) : null;
+        $favoriteStoreIds = $user
+            ? Favorite::where('user_id', $user->id)->whereNotNull('store_id')->pluck('store_id')->toArray()
+            : [];
 
-        return view('customer.feed', compact('stores', 'category', 'zones', 'zoneSlug', 'activeZone'));
+        return view('customer.feed', compact(
+            'stores',
+            'category',
+            'zones',
+            'zoneSlug',
+            'activeZone',
+            'search',
+            'sort',
+            'openOnly',
+            'favoriteStoreIds'
+        ));
     }
 
     public function store(Request $request, $id)
     {
-        $store = \App\Models\Store::with('categories.products.options')->find($id) 
-            ?? \App\Models\Store::with('categories.products.options')->first();
+        $store = Store::with([
+            'zone',
+            'categories.products.options',
+            'reviews.user',
+            'promoCodes' => fn($q) => $q->where('is_active', true),
+        ])->find($id);
+
+        if (!$store) {
+            $store = Store::with(['zone', 'categories.products.options', 'reviews.user'])->first();
+        }
 
         if (!$store) {
             return redirect()->route('feed')->with('info', 'Aucun établissement disponible pour le moment.');
@@ -63,12 +135,114 @@ class CustomerController extends Controller
         $cartTotal = (int) $cartItems->sum('line_total');
         $cartItemQuantities = $cartItems->pluck('quantity', 'product_id')->toArray();
 
-        return view('customer.store', compact('store', 'cartCount', 'cartTotal', 'cartItemQuantities'));
+        $user = Auth::user();
+        $isFavoriteStore = $user
+            ? Favorite::where('user_id', $user->id)->where('store_id', $store->id)->exists()
+            : false;
+        $favoriteProductIds = $user
+            ? Favorite::where('user_id', $user->id)->whereNotNull('product_id')->pluck('product_id')->toArray()
+            : [];
+
+        return view('customer.store', compact(
+            'store',
+            'cartCount',
+            'cartTotal',
+            'cartItemQuantities',
+            'isFavoriteStore',
+            'favoriteProductIds'
+        ));
     }
+
+    public function toggleFavoriteStore(Store $store)
+    {
+        $user = Auth::user();
+        $existing = Favorite::where('user_id', $user->id)->where('store_id', $store->id)->first();
+        if ($existing) {
+            $existing->delete();
+            return back()->with('info', "« {$store->name} » retiré de vos favoris.");
+        }
+
+        Favorite::create(['user_id' => $user->id, 'store_id' => $store->id]);
+        return back()->with('success', "♥ « {$store->name} » ajouté à vos favoris !");
+    }
+
+    public function toggleFavoriteProduct(Product $product)
+    {
+        $user = Auth::user();
+        $existing = Favorite::where('user_id', $user->id)->where('product_id', $product->id)->first();
+        if ($existing) {
+            $existing->delete();
+            return back()->with('info', "« {$product->name} » retiré de vos favoris.");
+        }
+
+        Favorite::create(['user_id' => $user->id, 'product_id' => $product->id]);
+        return back()->with('success', "♥ « {$product->name} » ajouté à vos plats favoris !");
+    }
+
     public function cart() { return view('customer.cart'); }
     public function track() { return view('customer.track'); }
     public function orders() { return view('customer.orders'); }
-    public function help() { return view('customer.help'); }
+
+    public function help()
+    {
+        $user = Auth::user();
+        $orders = $user
+            ? Order::with('store')->where('user_id', $user->id)->latest()->take(15)->get()
+            : collect();
+        $complaints = $user
+            ? CustomerComplaint::with(['order.store', 'resolver'])->where('user_id', $user->id)->latest()->get()
+            : collect();
+
+        return view('customer.help', compact('orders', 'complaints'));
+    }
+
+    public function storeComplaint(Request $request)
+    {
+        $user = Auth::user();
+        $validated = $request->validate([
+            'order_id'    => 'required|exists:orders,id',
+            'type'        => 'required|in:not_delivered,delayed,missing_item,wrong_item,payment_issue,courier_issue,other',
+            'description' => 'required|string|min:5|max:1500',
+            'photo'       => 'nullable|image|max:3072',
+        ]);
+
+        $order = Order::findOrFail($validated['order_id']);
+        if ((int) $order->user_id !== (int) $user->id) {
+            abort(403, 'Vous ne pouvez ouvrir une réclamation que sur vos propres commandes.');
+        }
+
+        $photoPath = null;
+        if ($request->hasFile('photo')) {
+            $photoPath = $request->file('photo')->store('complaints', 'public');
+        }
+
+        $complaint = CustomerComplaint::create([
+            'order_id'    => $order->id,
+            'user_id'     => $user->id,
+            'type'        => $validated['type'],
+            'description' => $validated['description'],
+            'photo_path'  => $photoPath,
+            'status'      => 'open',
+        ]);
+
+        $order->recordHistory(
+            'complaint_opened',
+            "Réclamation client ouverte (#{$complaint->id} · {$complaint->typeLabel()}) : {$complaint->description}",
+            $user
+        );
+
+        PortalNotification::notify(
+            'ops',
+            'complaint',
+            "📩 Nouvelle réclamation client #{$complaint->id}",
+            "Commande #{$order->ref} ({$user->name}) : {$complaint->typeLabel()}",
+            null,
+            null,
+            $order->id
+        );
+
+        return back()->with('success', "Votre réclamation #{$complaint->id} a été enregistrée. L'équipe FromDarna vous répondra rapidement.");
+    }
 
     /**
      * Affichage du profil client et de ses adresses
@@ -89,8 +263,14 @@ class CustomerController extends Controller
         }
 
         $addresses = $user->exists ? $user->addresses()->latest()->get() : collect();
+        $favoriteStores = $user->exists
+            ? Favorite::with('store.zone')->where('user_id', $user->id)->whereNotNull('store_id')->latest()->get()->pluck('store')->filter()
+            : collect();
+        $favoriteProducts = $user->exists
+            ? Favorite::with('product.category.store')->where('user_id', $user->id)->whereNotNull('product_id')->latest()->get()->pluck('product')->filter()
+            : collect();
 
-        return view('customer.account', compact('user', 'addresses'));
+        return view('customer.account', compact('user', 'addresses', 'favoriteStores', 'favoriteProducts'));
     }
 
     /**

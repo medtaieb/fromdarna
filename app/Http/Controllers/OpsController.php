@@ -6,10 +6,13 @@ use App\Models\Category;
 use App\Models\CourierApplication;
 use App\Models\CourierCashDrop;
 use App\Models\CourierLocation;
+use App\Models\CustomerComplaint;
 use App\Models\Order;
 use App\Models\OrderIncident;
+use App\Models\OrderItem;
 use App\Models\PortalNotification;
 use App\Models\Product;
+use App\Models\PromoCode;
 use App\Models\Store;
 use App\Models\User;
 use App\Models\Zone;
@@ -112,6 +115,47 @@ class OpsController extends Controller
             ->take(8)
             ->get();
 
+        // 5. Statistiques globales & Performance (Section 26)
+        $totalOrdersCount = Order::count();
+        $newOrdersCount = Order::where('status', 'PLACED')->count();
+        $activeOrdersCount = Order::whereIn('status', ['ACCEPTED', 'READY', 'PICKED_UP'])->count();
+        $completedOrdersCount = Order::where('status', 'DELIVERED')->count();
+        $cancelledOrdersCount = Order::whereIn('status', ['CANCELLED', 'REJECTED', 'FAILED'])->count();
+        $cancellationRate = $totalOrdersCount > 0 ? round(($cancelledOrdersCount / $totalOrdersCount) * 100, 1) : 0;
+
+        $registeredCustomersCount = User::where('role', 'customer')->count();
+        $activeStoresCount = Store::where('is_open', true)->count();
+        $availableCouriersCount = User::where('role', 'courier')
+            ->where('status', 'active')
+            ->whereHas('courierLocation', fn($q) => $q->where('is_online', true))
+            ->count();
+
+        $dailyRevenueMillimes = Order::where('status', 'DELIVERED')->whereDate('delivered_at', today())->sum('total_millimes');
+        $monthlyRevenueMillimes = Order::where('status', 'DELIVERED')
+            ->whereMonth('delivered_at', now()->month)
+            ->whereYear('delivered_at', now()->year)
+            ->sum('total_millimes');
+
+        $deliveredWithTimes = Order::where('status', 'DELIVERED')->whereNotNull('accepted_at')->whereNotNull('ready_at')->get();
+        $avgPrepMinutes = $deliveredWithTimes->isNotEmpty()
+            ? (int) round($deliveredWithTimes->avg(fn($o) => $o->accepted_at->diffInMinutes($o->ready_at)))
+            : 15;
+        $deliveredAll = Order::where('status', 'DELIVERED')->whereNotNull('delivered_at')->get();
+        $avgDeliveryMinutes = $deliveredAll->isNotEmpty()
+            ? (int) round($deliveredAll->avg(fn($o) => $o->created_at->diffInMinutes($o->delivered_at)))
+            : $medianDelayMinutes;
+
+        $openComplaintsCount = CustomerComplaint::where('status', 'open')->count();
+
+        $topStores = Store::withCount('orders')->orderByDesc('orders_count')->take(5)->get();
+        $topProducts = OrderItem::selectRaw('product_name, SUM(quantity) as total_qty')
+            ->groupBy('product_name')
+            ->orderByDesc('total_qty')
+            ->take(5)
+            ->get();
+
+        $promos = PromoCode::with('store')->latest()->take(10)->get();
+
         return view('ops.dashboard', compact(
             'deliveredToday',
             'acceptanceRate',
@@ -124,7 +168,24 @@ class OpsController extends Controller
             'openIncidents',
             'hourlyStats',
             'maxPerHour',
-            'activeOrders'
+            'activeOrders',
+            'totalOrdersCount',
+            'newOrdersCount',
+            'activeOrdersCount',
+            'completedOrdersCount',
+            'cancelledOrdersCount',
+            'cancellationRate',
+            'registeredCustomersCount',
+            'activeStoresCount',
+            'availableCouriersCount',
+            'dailyRevenueMillimes',
+            'monthlyRevenueMillimes',
+            'avgPrepMinutes',
+            'avgDeliveryMinutes',
+            'openComplaintsCount',
+            'topStores',
+            'topProducts',
+            'promos'
         ));
     }
 
@@ -176,8 +237,17 @@ class OpsController extends Controller
             ->firstOrFail();
 
         $couriers = User::where('role', 'courier')
-            ->with(['courierLocation', 'assignedOrders' => fn($q) => $q->whereIn('status', ['ACCEPTED', 'READY', 'PICKED_UP'])])
-            ->get();
+            ->where('status', 'active')
+            ->with(['courierLocation', 'courierApplication.zone', 'assignedOrders' => fn($q) => $q->whereIn('status', ['ACCEPTED', 'READY', 'PICKED_UP'])])
+            ->get()
+            ->sortBy(function ($c) use ($order) {
+                $dist = $order->store?->distanceKmFrom(
+                    $c->courierLocation?->latitude ? (float) $c->courierLocation->latitude : null,
+                    $c->courierLocation?->longitude ? (float) $c->courierLocation->longitude : null
+                ) ?? 999;
+                $rank = $c->courierAvailabilityMeta($order->store?->zone_id)['rank'];
+                return sprintf('%d-%07.2f-%s', $rank, $dist, mb_strtolower($c->name));
+            })->values();
 
         return view('ops.order-show', compact('order', 'couriers'));
     }
@@ -195,10 +265,10 @@ class OpsController extends Controller
         $previousStatus = $order->delivery_status ?? $order->status;
 
         $order->update([
-            'courier_id'          => $courier->id,
-            'status'              => $order->status === 'PLACED' ? 'ACCEPTED' : $order->status,
-            'delivery_status'     => 'PENDING_COURIER',
-            'accepted_at'         => $order->accepted_at ?? now(),
+            'courier_id' => $courier->id,
+            'status' => $order->status === 'PLACED' ? 'ACCEPTED' : $order->status,
+            'delivery_status' => 'PENDING_COURIER',
+            'accepted_at' => $order->accepted_at ?? now(),
             'courier_assigned_at' => now(),
         ]);
 
@@ -290,13 +360,13 @@ class OpsController extends Controller
         $previousCourierId = $order->courier_id;
 
         $order->update([
-            'status'              => 'CANCELLED',
-            'delivery_status'     => null,
-            'courier_id'          => null,
-            'rejection_reason'    => $reason,
+            'status' => 'CANCELLED',
+            'delivery_status' => null,
+            'courier_id' => null,
+            'rejection_reason' => $reason,
             'cancellation_reason' => $reason,
-            'cancelled_at'        => now(),
-            'cancelled_by'        => auth()->id(),
+            'cancelled_at' => now(),
+            'cancelled_by' => auth()->id(),
         ]);
 
         $order->recordHistory(
@@ -580,17 +650,17 @@ class OpsController extends Controller
         if (!$user) {
             $digits = preg_replace('/\D/', '', $application->phone);
             $user = User::create([
-                'name'     => $application->name,
-                'phone'    => $application->phone,
-                'email'    => $application->email ?: ("livreur_{$digits}@fromdarna.tn"),
+                'name' => $application->name,
+                'phone' => $application->phone,
+                'email' => $application->email ?: ("livreur_{$digits}@fromdarna.tn"),
                 'password' => Hash::make($plainPassword),
-                'role'     => 'courier',
-                'status'   => 'active',
+                'role' => 'courier',
+                'status' => 'active',
             ]);
         } else {
             $updates = [
-                'name'   => $application->name,
-                'role'   => 'courier',
+                'name' => $application->name,
+                'role' => 'courier',
                 'status' => 'active',
             ];
             if (empty($user->password) || !empty($validated['password'])) {
@@ -601,8 +671,8 @@ class OpsController extends Controller
 
         // 2. Mettre à jour la candidature
         $application->update([
-            'status'      => 'approved',
-            'user_id'     => $user->id,
+            'status' => 'approved',
+            'user_id' => $user->id,
             'reviewed_by' => auth()->id(),
             'reviewed_at' => now(),
         ]);
@@ -611,12 +681,12 @@ class OpsController extends Controller
         CourierLocation::firstOrCreate(
             ['user_id' => $user->id],
             [
-                'latitude'     => $application->zone?->latitude ?? 36.6175,
-                'longitude'    => $application->zone?->longitude ?? 10.4990,
-                'heading'      => 0,
-                'speed'        => 0,
-                'battery'      => 100,
-                'is_online'    => false,
+                'latitude' => $application->zone?->latitude ?? 36.6175,
+                'longitude' => $application->zone?->longitude ?? 10.4990,
+                'heading' => 0,
+                'speed' => 0,
+                'battery' => 100,
+                'is_online' => false,
                 'last_ping_at' => now(),
             ]
         );
@@ -698,7 +768,140 @@ class OpsController extends Controller
             ->latest()
             ->paginate(15);
 
-        return view('ops.customers', compact('customers', 'incidents'));
+        $complaints = CustomerComplaint::with(['order.store', 'user', 'resolver'])
+            ->latest()
+            ->paginate(15, ['*'], 'complaints_page');
+
+        return view('ops.customers', compact('customers', 'incidents', 'complaints'));
+    }
+
+    /**
+     * Traiter une réclamation client (réponse + remboursement éventuel)
+     */
+    public function resolveComplaint(Request $request, CustomerComplaint $complaint)
+    {
+        $validated = $request->validate([
+            'status'         => 'required|in:in_review,resolved,refunded',
+            'admin_response' => 'required|string|min:3|max:1500',
+            'refund_tnd'     => 'nullable|numeric|min:0',
+        ]);
+
+        $refundMillimes = !empty($validated['refund_tnd']) ? Money::parseToMillimes($validated['refund_tnd']) : 0;
+
+        $complaint->update([
+            'status'          => $validated['status'],
+            'admin_response'  => $validated['admin_response'],
+            'refund_millimes' => $refundMillimes,
+            'resolved_by'     => auth()->id(),
+            'resolved_at'     => now(),
+        ]);
+
+        if ($validated['status'] === 'refunded' && $complaint->order) {
+            $complaint->order->update(['payment_status' => 'refunded']);
+        }
+
+        if ($complaint->order) {
+            $complaint->order->recordHistory(
+                'complaint_resolved',
+                "Réclamation #{$complaint->id} traitée par Ops ({$validated['status']}) : {$validated['admin_response']}" . ($refundMillimes > 0 ? ' · Remboursement : ' . Money::tnd($refundMillimes) : ''),
+                auth()->user()
+            );
+        }
+
+        if ($complaint->user_id) {
+            PortalNotification::notify(
+                'customer',
+                'complaint_update',
+                "📩 Réponse à votre réclamation #{$complaint->id}",
+                $validated['admin_response'] . ($refundMillimes > 0 ? ' · Remboursement : ' . Money::tnd($refundMillimes) : ''),
+                $complaint->user_id,
+                null,
+                $complaint->order_id
+            );
+        }
+
+        return back()->with('success', "Réclamation #{$complaint->id} mise à jour et client notifié.");
+    }
+
+    /**
+     * Créer un code promo global ou ciblé depuis la console Admin
+     */
+    public function storePromoCode(Request $request)
+    {
+        $validated = $request->validate([
+            'code'             => 'required|string|max:40|unique:promo_codes,code',
+            'store_id'         => 'nullable|exists:stores,id',
+            'type'             => 'required|in:percent,fixed,free_delivery',
+            'value'            => 'required|numeric|min:0',
+            'min_order_tnd'    => 'nullable|numeric|min:0',
+            'max_uses'         => 'nullable|integer|min:1',
+            'first_order_only' => 'nullable|boolean',
+            'ends_at'          => 'nullable|date',
+        ]);
+
+        $val = $validated['type'] === 'fixed'
+            ? Money::parseToMillimes($validated['value'])
+            : (int) $validated['value'];
+
+        PromoCode::create([
+            'code'               => strtoupper(trim($validated['code'])),
+            'store_id'           => !empty($validated['store_id']) ? $validated['store_id'] : null,
+            'type'               => $validated['type'],
+            'value'              => $val,
+            'min_order_millimes' => isset($validated['min_order_tnd']) ? Money::parseToMillimes($validated['min_order_tnd']) : 0,
+            'max_uses'           => $validated['max_uses'] ?? null,
+            'first_order_only'   => $request->boolean('first_order_only'),
+            'ends_at'            => $validated['ends_at'] ?? null,
+            'is_active'          => true,
+            'created_by'         => auth()->id(),
+        ]);
+
+        return back()->with('success', 'Code promo « ' . strtoupper(trim($validated['code'])) . ' » créé avec succès !');
+    }
+
+    public function togglePromoCode(PromoCode $promo)
+    {
+        $promo->update(['is_active' => !$promo->is_active]);
+        return back()->with('success', "Code promo « {$promo->code} » " . ($promo->is_active ? 'activé' : 'désactivé') . '.');
+    }
+
+    /**
+     * Export CSV compatible Excel de toutes les commandes et statistiques
+     */
+    public function exportReport()
+    {
+        $orders = Order::with(['store', 'user', 'courier'])->latest()->get();
+        $filename = 'fromdarna_rapport_' . now()->format('Ymd_His') . '.csv';
+
+        $headers = [
+            'Content-Type'        => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        ];
+
+        $callback = function () use ($orders) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM pour Excel
+            fputcsv($out, ['Ref', 'Date', 'Restaurant', 'Client', 'Livreur', 'Mode', 'Paiement', 'Statut', 'Sous-total (TND)', 'Livraison (TND)', 'Remise (TND)', 'Total (TND)'], ';');
+            foreach ($orders as $o) {
+                fputcsv($out, [
+                    $o->ref,
+                    $o->created_at->format('Y-m-d H:i'),
+                    $o->store?->name ?? '-',
+                    $o->user?->name ?? 'Client',
+                    $o->courier?->name ?? 'Non assigné',
+                    $o->fulfillment_type ?? 'immediate',
+                    strtoupper($o->payment_method) . ' (' . $o->payment_status . ')',
+                    $o->statusLabel(),
+                    number_format($o->subtotal_millimes / 1000, 3, '.', ''),
+                    number_format($o->delivery_fee_millimes / 1000, 3, '.', ''),
+                    number_format(($o->discount_millimes ?? 0) / 1000, 3, '.', ''),
+                    number_format($o->total_millimes / 1000, 3, '.', ''),
+                ], ';');
+            }
+            fclose($out);
+        };
+
+        return response()->stream($callback, 200, $headers);
     }
 
     /**

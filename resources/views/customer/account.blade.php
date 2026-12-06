@@ -225,7 +225,49 @@
                 </div>
             </x-card>
 
-            {{-- 3. Sécurité & Suppression du compte (INPDP) --}}
+            {{-- 3. Mes Favoris (Restaurants & Plats) --}}
+            <x-card>
+                <h2>❤️ Mes favoris</h2>
+                @if(isset($favoriteStores) && $favoriteStores->isNotEmpty())
+                    <div style="font-size:13px;font-weight:700;margin-bottom:6px">Restaurants favoris</div>
+                    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
+                        @foreach($favoriteStores as $favStore)
+                            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--bg2);border-radius:10px;font-size:13.5px">
+                                <a href="{{ route('store', $favStore->id) }}" style="font-weight:700;color:var(--tx);text-decoration:none">
+                                    {{ $favStore->emoji }} {{ $favStore->name }} <span class="mut">({{ $favStore->zone?->name }})</span>
+                                </a>
+                                <form method="POST" action="{{ route('favorites.store.toggle', $favStore) }}">
+                                    @csrf
+                                    <button type="submit" class="btn ghost sm">Retirer</button>
+                                </form>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                @if(isset($favoriteProducts) && $favoriteProducts->isNotEmpty())
+                    <div style="font-size:13px;font-weight:700;margin-bottom:6px">Plats favoris</div>
+                    <div style="display:flex;flex-direction:column;gap:8px">
+                        @foreach($favoriteProducts as $favProd)
+                            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--bg2);border-radius:10px;font-size:13.5px">
+                                <span>
+                                    <b>{{ $favProd->name }}</b>
+                                    <span class="mut">· {{ \App\Support\Money::tnd($favProd->effectivePriceMillimes()) }}</span>
+                                </span>
+                                @if($favProd->category?->store_id)
+                                    <a href="{{ route('store', $favProd->category->store_id) }}" class="btn sm olive">Commander</a>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                @if((!isset($favoriteStores) || $favoriteStores->isEmpty()) && (!isset($favoriteProducts) || $favoriteProducts->isEmpty()))
+                    <p class="mut" style="font-size:13px;margin:0">Vous n'avez pas encore ajouté de restaurant ou de plat en favoris.</p>
+                @endif
+            </x-card>
+
+            {{-- 4. Sécurité & Suppression du compte (INPDP) --}}
             <x-card>
                 <h2 style="color:var(--red)">Supprimer mon compte</h2>
                 <p class="mut" style="font-size:13.5px;line-height:1.5;margin:0">
