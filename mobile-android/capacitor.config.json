@@ -1,0 +1,26 @@
+{
+  "appId": "tn.fromdarna.app",
+  "appName": "FromDarna",
+  "webDir": "www",
+  "server": {
+    "url": "http://192.168.1.100:8000/restaurants",
+    "cleartext": true,
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": true
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#363C14"
+    },
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#363C14",
+      "showSpinner": false
+    }
+  }
+}
