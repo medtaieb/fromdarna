@@ -19,8 +19,16 @@
 <main class="wrap stack site-main">@yield('content')</main>
 
 <div class="tabbar" role="navigation" aria-label="Navigation">
-    @foreach ([['feed', '🍲', 'Restaurants'], ['cart', '🛒', 'Panier' . (!empty($globalCartCount) && $globalCartCount > 0 ? " ($globalCartCount)" : '')], ['orders.index', '🧾', 'Commandes'], ['account', '👤', 'Compte']] as $t)
-        <a href="{{ route($t[0]) }}" class="{{ request()->routeIs($t[0]) ? 'on' : '' }}"><span>{{ $t[1] }}</span>{{ $t[2] }}</a>
+    @php
+        $tabs = [
+            ['feed', ['feed', 'store'], '🍲', 'Restaurants'],
+            ['cart', ['cart', 'checkout'], '🛒', 'Panier' . (!empty($globalCartCount) && $globalCartCount > 0 ? " ($globalCartCount)" : '')],
+            ['orders.index', ['orders.*'], '🧾', 'Commandes'],
+            ['account', ['account', 'help'], '👤', 'Compte'],
+        ];
+    @endphp
+    @foreach ($tabs as [$route, $patterns, $icon, $label])
+        <a href="{{ route($route) }}" class="{{ request()->routeIs(...$patterns) ? 'on' : '' }}"><span>{{ $icon }}</span>{{ $label }}</a>
     @endforeach
 </div>
 

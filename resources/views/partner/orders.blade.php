@@ -28,6 +28,7 @@
 
 <x-card>
     @if($orders->count())
+        <div class="ov">
         <table style="width:100%;border-collapse:collapse;font-size:13.5px">
             <thead>
                 <tr style="border-bottom:1.5px solid var(--line);text-align:left">
@@ -95,6 +96,7 @@
                 @endforeach
             </tbody>
         </table>
+        </div>
 
         <div style="margin-top:16px">
             {{ $orders->links() }}

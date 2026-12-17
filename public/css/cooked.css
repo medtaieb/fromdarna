@@ -4,9 +4,9 @@
 --logo:url("../images/logo.jpg");box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1D1916;--bg2:#2A231C;--card:#262019;--tx:#FFF4D2;--mut:#D9C3A0;--line:rgba(176,136,97,.3);--sh:rgba(0,0,0,.45)}}
 :root[data-theme="dark"]{--bg:#1D1916;--bg2:#2A231C;--card:#262019;--tx:#FFF4D2;--mut:#D9C3A0;--line:rgba(176,136,97,.3);--sh:rgba(0,0,0,.45)}
-html{scroll-behavior:smooth;scroll-padding-top:env(safe-area-inset-top,0px)}
+html{scroll-behavior:smooth;scroll-padding-top:env(safe-area-inset-top,0px);overflow-x:clip}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.65 "DM Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.65 "DM Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;max-width:100%}
 h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.08;margin:0;letter-spacing:-.015em}
 .ar{font-family:Cairo,"DM Sans",sans-serif;direction:rtl;font-weight:600}
 a{color:inherit}
@@ -83,5 +83,6 @@ footer .wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap}footer .log
 @keyframes steam{0%{stroke-dashoffset:60;opacity:0;transform:translateY(8px)}40%{opacity:.9}100%{stroke-dashoffset:0;opacity:0;transform:translateY(-14px)}}
 @keyframes sway{50%{transform:translateY(-10px) rotate(6deg)}}
 @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(196,19,23,.18)}}
-@media(max-width:860px){.hero .wrap{grid-template-columns:1fr;padding:40px 0 64px}.emblem{order:-1;width:min(300px,70vw)}nav ul{display:none}nav .btn{margin-left:auto}.towns,.steps,.why{grid-template-columns:1fr}.hub{flex-direction:column;align-items:flex-start}.hub .tag{margin:0}section{padding:60px 0}}
+@media(max-width:860px){.hero .wrap{grid-template-columns:1fr;padding:40px 0 64px}.emblem{order:-1;width:min(300px,70vw)}nav ul{display:none}nav .btn{margin-left:auto}.towns,.steps,.why{grid-template-columns:1fr}.hub{flex-direction:column;align-items:flex-start}.hub .tag{margin:0}section{padding:60px 0}.app footer{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}}
+@media(max-width:600px){.wrap{width:min(1120px,100% - 24px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.steam path{opacity:.5;stroke-dashoffset:0}html{scroll-behavior:auto}}

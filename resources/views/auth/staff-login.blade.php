@@ -41,7 +41,7 @@
                 >
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="grid g2" style="gap:10px">
                 <div style="display:flex;flex-direction:column;gap:4px">
                     <label for="adminEmail" style="font-weight:700;font-size:13.5px;color:var(--tx)">Email Admin *</label>
                     <input 
@@ -69,7 +69,7 @@
                 </div>
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="grid g2" style="gap:10px">
                 <div style="display:flex;flex-direction:column;gap:4px">
                     <label for="adminPassword" style="font-weight:700;font-size:13.5px;color:var(--tx)">Mot de passe *</label>
                     <input 

@@ -218,7 +218,7 @@
                             {{-- Formulaire modal/inline édition rapide --}}
                             <details style="position:relative;">
                                 <summary class="btn ghost sm" style="padding:4px 8px;font-size:0.8rem;cursor:pointer;">✏️ Modifier</summary>
-                                <div style="position:absolute;right:0;top:100%;background:#FFFDF9;border:1.5px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 8px 24px rgba(0,0,0,0.12);z-index:50;min-width:300px;margin-top:6px;">
+                                <div style="position:absolute;right:0;top:100%;background:#FFFDF9;border:1.5px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 8px 24px rgba(0,0,0,0.12);z-index:50;width:min(320px, 86vw);max-width:100%;margin-top:6px;">
                                     <form method="POST" action="{{ route('partner.products.update', $item->id) }}">
                                         @csrf
                                         <div style="margin-bottom:8px;">

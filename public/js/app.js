@@ -4,9 +4,14 @@
   const fmt = m => (m / 1000).toFixed(3).replace('.', ',') + ' TND';
   const getCsrf = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-  // Menu mobile
-  $$('[data-menu]').forEach(b => b.addEventListener('click', () =>
-    document.getElementById('shell')?.classList.toggle('open')));
+  // Menu mobile (ouverture/fermeture tiroir)
+  const shell = document.getElementById('shell');
+  $$('[data-menu]').forEach(b => b.addEventListener('click', () => shell?.classList.toggle('open')));
+  $$('[data-menu-close]').forEach(el => el.addEventListener('click', () => shell?.classList.remove('open')));
+  $$('.side a.sl').forEach(a => a.addEventListener('click', () => shell?.classList.remove('open')));
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') shell?.classList.remove('open');
+  });
 
   // ── Panier : Ajout depuis la page restaurant ──
   // Boutons + et - du sélecteur de quantité

@@ -62,7 +62,7 @@
                 >
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="grid g2" style="gap:12px">
                 {{-- Téléphone --}}
                 <div style="display:flex;flex-direction:column;gap:4px">
                     <label for="applyPhone" style="font-weight:700;font-size:13px;color:var(--tx)">Téléphone mobile *</label>
@@ -91,7 +91,7 @@
                 </div>
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="grid g2" style="gap:12px">
                 {{-- Ville / Zone --}}
                 <div style="display:flex;flex-direction:column;gap:4px">
                     <label for="applyZone" style="font-weight:700;font-size:13px;color:var(--tx)">Zone principale *</label>

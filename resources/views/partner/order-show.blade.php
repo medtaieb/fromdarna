@@ -102,7 +102,7 @@
                 {{-- Formulaire d'acceptation --}}
                 <form method="POST" action="{{ route('partner.orders.accept', $order) }}" class="stack" style="margin-bottom:18px">
                     @csrf
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                    <div class="grid g2" style="gap:10px">
                         <label class="f">
                             Délai estimé
                             <select name="prep_minutes">

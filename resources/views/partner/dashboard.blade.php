@@ -436,7 +436,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
             <h2 style="color:var(--olive);margin:0">🛵 En cours de livraison vers le client ({{ $inTransitOrders->count() }})</h2>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(320px, 1fr));gap:14px">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(min(280px, 100%), 1fr));gap:14px">
             @foreach($inTransitOrders as $ord)
                 <div class="order-card" style="margin:0;border-color:var(--olive);">
                     <div class="order-card-header">
@@ -476,7 +476,7 @@
             <h2 style="margin:0">✅ Livrées aujourd'hui ({{ $deliveredToday->count() }})</h2>
             <a href="{{ route('partner.orders', ['status' => 'delivered']) }}" class="btn ghost sm">Voir l'historique</a>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));gap:10px">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(min(240px, 100%), 1fr));gap:10px">
             @foreach($deliveredToday->take(6) as $ord)
                 <div style="padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#FAFBF9;font-size:13px">
                     <div style="display:flex;justify-content:space-between;align-items:center">
