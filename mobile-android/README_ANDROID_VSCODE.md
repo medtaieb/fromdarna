@@ -14,38 +14,32 @@ Ce dossier (`mobile-android/`) contient la configuration prête à l'emploi pour
 
 ---
 
-## 2. Démarrer le serveur Web Laravel (même base de données MySQL)
+## 2. Configurer le serveur pour fonctionner sur N'IMPORTE QUEL Wi-Fi ou 4G/5G
 
-Le téléphone Android (ou l'émulateur) **ne peut pas** utiliser `http://localhost` (qui pointe vers le téléphone lui-même). Choisissez une de ces 3 options :
+> ⚠️ **Important :** Une adresse locale (`192.168.x.x`) dépend toujours d'un seul routeur Wi-Fi. Si vous changez de café ou passez en 4G, l'IP change.  
+> Pour que l'APK fonctionne **sur tous les Wi-Fi et en 4G/5G partout dans le monde**, l'URL dans `capacitor.config.json` doit être une **adresse publique fixe (HTTPS)** pointant vers votre Laravel + MySQL hébergé en ligne.
 
-### Option A — Test sur le même réseau Wi-Fi (Rapide)
-1. Vérifiez l'IP locale du PC Laragon (`ipconfig`, ex: `192.168.1.25`).
-2. Lancez Laravel accessible sur le réseau local :
-   ```bash
-   php artisan serve --host=0.0.0.0 --port=8000
-   ```
-3. Dans `mobile-android/capacitor.config.json`, remplacez `server.url` par :
-   ```json
-   "url": "http://192.168.1.25:8000/restaurants"
-   ```
-
-### Option B — Tunnel HTTPS (Recommandé pour tester GPS & Caméra sur téléphone réel)
-Android bloque le GPS et la caméra sur `http://` non sécurisé en production. Utilisez **ngrok** ou **Cloudflare Tunnel** :
-```bash
-ngrok http 8000
-```
-Copiez l'URL HTTPS générée (ex: `https://abc123.ngrok-free.app`) dans `capacitor.config.json` :
-```json
-"url": "https://abc123.ngrok-free.app/restaurants",
-"cleartext": false
-```
-*(Le middleware `TrustProxies` de Laravel est déjà configuré sur `*` pour supporter ngrok/Cloudflare HTTPS.)*
-
-### Option C — Serveur de production (Final)
+### Option A — Production / Hébergement en ligne (Recommandé — fonctionne sur tous les Wi-Fi et 4G/5G)
+Déployez Laravel + la base de données MySQL sur un hébergement ou VPS avec nom de domaine HTTPS, puis mettez dans `mobile-android/capacitor.config.json` :
 ```json
 "url": "https://votre-domaine.tn/restaurants",
 "cleartext": false
 ```
+*(Pour l'app Livreur dans `capacitor.courier.config.json` : `"https://votre-domaine.tn/equipe/connexion"`).*
+
+### Option B — Tunnel HTTPS temporaire (Test depuis n'importe quel Wi-Fi vers votre PC Laragon)
+```bash
+php artisan serve --host=0.0.0.0 --port=8000
+# Dans un autre terminal :
+cloudflared tunnel --url http://localhost:8000
+# ou : ngrok http 8000
+```
+Copiez l'URL `https://...` générée dans `server.url`. *(Le middleware `TrustProxies` de Laravel est déjà configuré sur `*`.)*
+
+### Option C — Test sur le même Wi-Fi local (sans hébergement)
+1. Vérifiez l'IP actuelle du PC Laragon (`ipconfig`, ex: `192.168.1.25`).
+2. Lancez Laravel : `php artisan serve --host=0.0.0.0 --port=8000`.
+3. Si l'IP change sur un autre Wi-Fi, l'écran de secours (`www/index.html`) vous permet aussi de saisir la nouvelle URL directement sur le téléphone sans recompiler l'APK.
 
 ---
 

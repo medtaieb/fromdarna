@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>FromDarna · Connexion en cours...</title>
+  <title>FromDarna · Connexion au serveur</title>
   <style>
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
@@ -16,18 +17,32 @@
       background: linear-gradient(150deg, #363C14, #1D1916);
       color: #FFF4D2;
       text-align: center;
-      padding: 24px;
+      padding: 20px;
     }
     .card {
-      max-width: 340px;
+      width: 100%;
+      max-width: 360px;
       background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 244, 210, 0.2);
-      border-radius: 16px;
-      padding: 24px;
+      border: 1px solid rgba(255, 244, 210, 0.22);
+      border-radius: 18px;
+      padding: 22px;
+    }
+    h2 { margin: 8px 0; }
+    p { font-size: 13.5px; color: #E8D6B4; line-height: 1.5; }
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 244, 210, 0.35);
+      background: rgba(0, 0, 0, 0.28);
+      color: #FFF4D2;
+      font-size: 15px;
+      margin-top: 8px;
     }
     button {
-      margin-top: 16px;
-      padding: 12px 20px;
+      width: 100%;
+      margin-top: 12px;
+      padding: 12px 18px;
       border: none;
       border-radius: 10px;
       background: #98551C;
@@ -36,16 +51,60 @@
       font-size: 15px;
       cursor: pointer;
     }
+    button.ghost {
+      background: transparent;
+      border: 1px solid rgba(255, 244, 210, 0.35);
+      color: #FFF4D2;
+      font-size: 13.5px;
+    }
+    details { margin-top: 14px; text-align: left; }
+    summary { cursor: pointer; font-size: 13px; color: #E8D6B4; text-align: center; }
   </style>
 </head>
 <body>
   <div class="card">
     <div style="font-size: 40px;">🍲</div>
     <h2>FromDarna · من دارنا</h2>
-    <p style="font-size: 14px; color: #E8D6B4;">
-      Impossible de joindre le serveur FromDarna. Vérifiez votre connexion Internet ou l'adresse du serveur dans <code>capacitor.config.json</code>.
+    <p>
+      Le serveur principal est momentanément inaccessible sur ce Wi-Fi. Vérifiez votre connexion Internet ou saisissez l'adresse actuelle du serveur ci-dessous.
     </p>
-    <button onclick="window.location.reload()">↻ Réessayer</button>
+    <button onclick="retrySaved()">↻ Réessayer la connexion</button>
+
+    <details>
+      <summary>⚙️ Changer l'adresse du serveur (Wi-Fi / Test)</summary>
+      <form onsubmit="connectCustom(event)">
+        <input
+          id="customUrl"
+          type="url"
+          placeholder="Ex: http://192.168.1.25:8000/restaurants"
+          required
+        >
+        <button type="submit" class="ghost">Se connecter à cette adresse ➔</button>
+      </form>
+    </details>
   </div>
+
+  <script>
+    const input = document.getElementById('customUrl');
+    const saved = localStorage.getItem('fromdarna_custom_url');
+    if (saved && input) input.value = saved;
+
+    function retrySaved() {
+      if (saved) {
+        window.location.href = saved;
+      } else {
+        window.location.reload();
+      }
+    }
+
+    function connectCustom(e) {
+      e.preventDefault();
+      let url = (input.value || '').trim();
+      if (!url) return;
+      if (!/^https?:\/\//i.test(url)) url = 'http://' + url;
+      localStorage.setItem('fromdarna_custom_url', url);
+      window.location.href = url;
+    }
+  </script>
 </body>
 </html>

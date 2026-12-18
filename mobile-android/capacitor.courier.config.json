@@ -3,7 +3,9 @@
   "appName": "FromDarna Livreur",
   "webDir": "www",
   "server": {
-    "url": "http://192.168.1.100:8000/equipe/connexion",
+    "url": "https://VOTRE-DOMAINE-FROMDARNA.tn/equipe/connexion",
+    "errorPath": "index.html",
+    "allowNavigation": ["*"],
     "cleartext": true,
     "androidScheme": "https"
   },
