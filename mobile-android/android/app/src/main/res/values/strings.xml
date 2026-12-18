@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">FromDarna</string>
+    <string name="title_activity_main">FromDarna</string>
+    <string name="package_name">tn.fromdarna.app</string>
+    <string name="custom_url_scheme">tn.fromdarna.app</string>
+</resources>

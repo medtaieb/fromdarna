@@ -114,8 +114,39 @@ Deux configurations sont déjà prêtes :
 - **App Client (`FromDarna`)** : `capacitor.config.json` (`appId: tn.fromdarna.app`, URL `/restaurants`)
 - **App Livreur (`FromDarna Livreur`)** : `capacitor.courier.config.json` (`appId: tn.fromdarna.courier`, URL `/equipe/connexion`)
 
-Pour générer la version Livreur :
-1. Copiez `capacitor.courier.config.json` vers `capacitor.config.json` (ou un second dossier).
-2. Mettez votre URL serveur dans `server.url`.
-3. Exécutez `npx cap sync android` puis `.\gradlew assembleDebug`.
-4. Logo source disponible dans `../public/images/logo.jpg` (à convertir en icône `1024x1024` PNG via `@capacitor/assets` ou Android Studio Image Asset).
+Le projet `android/` contient **2 product flavors Gradle** (`client` et `courier`) : les deux applications ont chacune leur `applicationId` et leur nom, et peuvent être installées côte à côte sur le même téléphone. Il n'est **pas** nécessaire de copier les fichiers de configuration (cela ne changerait pas l'`applicationId`).
+
+1. Mettez votre URL serveur dans `server.url` de **chacun** des deux fichiers JSON.
+2. Synchronisez (copie aussi la config Livreur dans `android/app/src/courier/assets/`) :
+   ```bash
+   npm run cap:sync
+   ```
+3. Compilez :
+   ```bash
+   cd android
+   .\gradlew assembleClientDebug    # -> app/build/outputs/apk/client/debug/app-client-debug.apk
+   .\gradlew assembleCourierDebug   # -> app/build/outputs/apk/courier/debug/app-courier-debug.apk
+   .\gradlew assembleDebug          # les deux
+   ```
+4. **Icônes et splash** : générés depuis `../public/images/logo.jpg` par `D:\gradle-home\tools\make-icons.ps1` (System.Drawing, aucun téléchargement) :
+   - App Client : logo sur fond crème (`#F5E9D3`) → `android/app/src/main/res/`
+   - App Livreur : logo sur fond olive (`#363C14`) → `android/app/src/courier/res/`
+
+   Après un changement de logo :
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File D:\gradle-home\tools\make-icons.ps1
+   ```
+   puis recompiler les APK.
+
+---
+
+## 7. Notes de configuration (PC de développement)
+
+- **JDK** : Gradle 8.2.1 (Capacitor 6) ne fonctionne pas avec JDK 21+. Utilisez JDK 17 ou 18 pour la compilation, par exemple :
+  `$env:JAVA_HOME="C:\Users\<user>\.jdks\corretto-18.0.2"`
+- **compileSdk** est réglé sur `36` dans `android/variables.gradle` (plateforme déjà installée) ; `targetSdk` reste `34`.
+- **Disque C: presque plein** : placez le cache Gradle sur D: avant de compiler :
+  `$env:GRADLE_USER_HOME="D:\gradle-home"`
+- L'import automatique du dossier `android/` par l'extension Java/Gradle de VS Code est désactivé dans `.vscode/settings.json` (il retéléchargeait Gradle sur C:).
+- **Base de données** : Laragon MySQL doit écouter sur le port 3306. Le service Windows `MySQL80` doit rester arrêté (démarrage manuel), sinon Laravel s'y connecte et renvoie `Access denied for user 'root'`.
+- **Base vide / neuve** : `php artisan migrate:fresh` charge `database/schema/mysql-schema.sql` (le client `mysql` de Laragon doit être dans le `PATH`), puis `php artisan db:seed --class=UserSeeder` crée les comptes de démo.
