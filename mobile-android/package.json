@@ -4,6 +4,7 @@
   "description": "FromDarna Android WebView Wrapper (Capacitor) connected to the Laravel Web backend & same MySQL database",
   "private": true,
   "scripts": {
+    "set-url": "node set-server.mjs",
     "cap:add": "npx cap add android",
     "cap:sync": "npx cap sync android && node sync-courier.js",
     "cap:open": "npx cap open android",
