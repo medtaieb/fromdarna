@@ -143,10 +143,17 @@ Le projet `android/` contient **2 product flavors Gradle** (`client` et `courier
 ## 7. Notes de configuration (PC de développement)
 
 - **JDK** : Gradle 8.2.1 (Capacitor 6) ne fonctionne pas avec JDK 21+. Utilisez JDK 17 ou 18 pour la compilation, par exemple :
-  `$env:JAVA_HOME="C:\Users\<user>\.jdks\corretto-18.0.2"`
+  `$env:JAVA_HOME="D:\jdks\corretto-18.0.2"`
 - **compileSdk** est réglé sur `36` dans `android/variables.gradle` (plateforme déjà installée) ; `targetSdk` reste `34`.
-- **Disque C: presque plein** : placez le cache Gradle sur D: avant de compiler :
-  `$env:GRADLE_USER_HOME="D:\gradle-home"`
+- **Tout est sur D:** (le disque C: est presque plein). Variables utilisateur Windows déjà réglées :
+  - `ANDROID_HOME=D:\Android\Sdk`
+  - `ANDROID_USER_HOME=D:\Android\user` (clé debug + émulateur)
+  - `JAVA_HOME=D:\jdks\corretto-18.0.2`
+  - `GRADLE_USER_HOME=D:\gradle-home`
+  - `TEMP` / `TMP=D:\Temp`
+  - `npm_config_cache=D:\npm-cache`
+
+  `android/local.properties` contient `sdk.dir=D:/Android/Sdk`.
 - L'import automatique du dossier `android/` par l'extension Java/Gradle de VS Code est désactivé dans `.vscode/settings.json` (il retéléchargeait Gradle sur C:).
 - **Base de données** : Laragon MySQL doit écouter sur le port 3306. Le service Windows `MySQL80` doit rester arrêté (démarrage manuel), sinon Laravel s'y connecte et renvoie `Access denied for user 'root'`.
 - **Base vide / neuve** : `php artisan migrate:fresh` charge `database/schema/mysql-schema.sql` (le client `mysql` de Laragon doit être dans le `PATH`), puis `php artisan db:seed --class=UserSeeder` crée les comptes de démo.
