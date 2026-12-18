@@ -16,15 +16,15 @@ rm -rf public/storage
 php artisan storage:link || true
 
 echo "Waiting for database & running migrations..."
-for i in 1 2 3 4 5; do
+for i in 1 2 3 4 5 6 7 8 9 10; do
   if php artisan migrate --force --no-interaction; then
     break
   fi
-  echo "Database not ready yet, retrying in 3s ($i/5)..."
+  echo "Database not ready yet, retrying in 3s ($i/10)..."
   sleep 3
 done
 
-if [ "${SEED_ON_BOOT:-false}" = "true" ]; then
+if [ "${SEED_ON_BOOT:-${RUN_SEED_ON_BOOT:-false}}" = "true" ]; then
   php artisan db:seed --force --no-interaction || true
 fi
 

@@ -25,3 +25,10 @@ for (const { file, pathSuffix } of targets) {
   fs.writeFileSync(fullPath, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
   console.log(`Updated ${file} -> ${cfg.server.url}`);
 }
+
+const courierSrc = path.resolve(process.cwd(), 'capacitor.courier.config.json');
+const courierDestDir = path.resolve(process.cwd(), 'android', 'app', 'src', 'courier', 'assets');
+const courierDest = path.join(courierDestDir, 'capacitor.config.json');
+fs.mkdirSync(courierDestDir, { recursive: true });
+fs.copyFileSync(courierSrc, courierDest);
+console.log(`Synced ${path.relative(process.cwd(), courierDest)}`);
