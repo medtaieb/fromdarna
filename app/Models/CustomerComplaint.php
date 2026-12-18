@@ -55,6 +55,6 @@ class CustomerComplaint extends Model
 
     public function typeLabel(): string
     {
-        return self::TYPES[$this->type] ?? $this->type;
+        return isset(self::TYPES[$this->type]) ? __(self::TYPES[$this->type]) : $this->type;
     }
 }

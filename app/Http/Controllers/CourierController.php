@@ -119,8 +119,8 @@ class CourierController extends Controller
         );
 
         $msg = $newOnline
-            ? '🟢 Vous êtes maintenant marqué comme DISPONIBLE pour les restaurants.'
-            : '⚪ Vous êtes maintenant en PAUSE (indisponible pour de nouvelles courses).';
+            ? '🟢 ' . __('Vous êtes maintenant marqué comme DISPONIBLE pour les restaurants.')
+            : '⚪ ' . __('Vous êtes maintenant en PAUSE (indisponible pour de nouvelles courses).');
 
         return back()->with('success', $msg);
     }
@@ -198,12 +198,12 @@ class CourierController extends Controller
         // Vérification d'autorisation : seul le livreur affecté peut agir sur sa mission
         $canAcceptUnassigned = ($status === 'ACCEPTED' && $order->courier_id === null && $order->status === 'READY');
         if (!$canAcceptUnassigned && (int) $order->courier_id !== (int) $user->id) {
-            abort(403, 'Vous ne pouvez modifier que les livraisons qui vous sont affectées.');
+            abort(403, __('Vous ne pouvez modifier que les livraisons qui vous sont affectées.'));
         }
 
         if ($status === 'COURIER_ACCEPT' || $status === 'ACCEPTED') {
             if ($user->isCashLimitExceeded()) {
-                return back()->with('warning', '⚠️ Impossible d’accepter une nouvelle course : plafond de 150 TND atteint. Déposez votre cash au QG.');
+                return back()->with('warning', __('⚠️ Impossible d’accepter une nouvelle course : plafond de 150 TND atteint. Déposez votre cash au QG.'));
             }
 
             // Empêcher l'affectation simultanée à plusieurs missions incompatibles en cours
@@ -214,7 +214,7 @@ class CourierController extends Controller
                 ->exists();
 
             if ($hasIncompatibleActive) {
-                return back()->with('warning', '⚠️ Vous avez déjà une livraison en cours. Terminez-la avant d’en accepter une autre.');
+                return back()->with('warning', __('⚠️ Vous avez déjà une livraison en cours. Terminez-la avant d’en accepter une autre.'));
             }
 
             $previousDeliveryStatus = $order->delivery_status ?? $order->status;
@@ -255,7 +255,7 @@ class CourierController extends Controller
                 );
             }
 
-            return back()->with('success', "Mission #{$order->ref} acceptée (« Affectée ») ! Rendez-vous chez {$order->store?->name}.");
+            return back()->with('success', __('Mission #:ref acceptée (« Affectée ») ! Rendez-vous chez :name.', ['ref' => $order->ref, 'name' => $order->store?->name]));
         }
 
         if (in_array($status, ['COURIER_REFUSE', 'DECLINED', 'REJECTED'], true)) {
@@ -287,7 +287,7 @@ class CourierController extends Controller
                 $order->id
             );
 
-            return redirect()->route('courier.dashboard')->with('info', "Mission #{$order->ref} refusée. Le restaurant a été prévenu pour réaffecter la course.");
+            return redirect()->route('courier.dashboard')->with('info', __('Mission #:ref refusée. Le restaurant a été prévenu pour réaffecter la course.', ['ref' => $order->ref]));
         }
 
         if ($status === 'ARRIVED_AT_STORE') {
@@ -316,7 +316,7 @@ class CourierController extends Controller
                 $order->id
             );
 
-            return back()->with('success', 'Étape enregistrée : Arrivé au restaurant.');
+            return back()->with('success', __('Étape enregistrée : Arrivé au restaurant.'));
         }
 
         if ($status === 'PICKED_UP') {
@@ -359,7 +359,7 @@ class CourierController extends Controller
                 );
             }
 
-            return back()->with('success', 'Commande récupérée ! Confirmez le départ vers le client.');
+            return back()->with('success', __('Commande récupérée ! Confirmez le départ vers le client.'));
         }
 
         if ($status === 'EN_ROUTE_TO_CUSTOMER') {
@@ -392,7 +392,7 @@ class CourierController extends Controller
                 );
             }
 
-            return back()->with('success', 'Départ vers le client enregistré !');
+            return back()->with('success', __('Départ vers le client enregistré !'));
         }
 
         if ($status === 'ARRIVED_AT_CUSTOMER') {
@@ -424,13 +424,13 @@ class CourierController extends Controller
                 );
             }
 
-            return back()->with('success', 'Arrivée chez le client enregistrée ! Demandez le code de remise.');
+            return back()->with('success', __('Arrivée chez le client enregistrée ! Demandez le code de remise.'));
         }
 
         if ($status === 'DELIVERED') {
             $code = trim((string) $request->input('otp', ''));
             if ($order->delivery_code && $code !== $order->delivery_code) {
-                return back()->with('warning', 'Code de livraison incorrect. Demandez les 4 chiffres au client.');
+                return back()->with('warning', __('Code de livraison incorrect. Demandez les 4 chiffres au client.'));
             }
 
             $previous = $order->delivery_status ?? $order->status;
@@ -472,7 +472,7 @@ class CourierController extends Controller
                 $order->id
             );
 
-            return redirect()->route('courier.dashboard')->with('success', "Commande #{$order->ref} livrée et terminée avec succès ! Cash encaissé : " . \App\Support\Money::tnd($order->total_millimes));
+            return redirect()->route('courier.dashboard')->with('success', __('Commande #:ref livrée et terminée avec succès ! Cash encaissé : :amount', ['ref' => $order->ref, 'amount' => \App\Support\Money::tnd($order->total_millimes)]));
         }
 
         return back();
@@ -542,7 +542,7 @@ class CourierController extends Controller
         $heldCash = $user->getHeldCashMillimes();
 
         if ($heldCash <= 0) {
-            return back()->with('info', 'Vous n’avez aucun cash à déposer actuellement.');
+            return back()->with('info', __('Vous n’avez aucun cash à déposer actuellement.'));
         }
 
         $drop = CourierCashDrop::create([
@@ -554,7 +554,7 @@ class CourierController extends Controller
             'validated_at' => now(),
         ]);
 
-        return redirect()->route('courier.earnings')->with('success', "Remise de cash de " . \App\Support\Money::tnd($drop->amount_millimes) . " validée ! Référence : #{$drop->reference}. Votre plafond de 150 TND est remis à zéro.");
+        return redirect()->route('courier.earnings')->with('success', __('Remise de cash de :amount validée ! Référence : #:ref. Votre plafond de 150 TND est remis à zéro.', ['amount' => \App\Support\Money::tnd($drop->amount_millimes), 'ref' => $drop->reference]));
     }
 
     /**
@@ -592,7 +592,7 @@ class CourierController extends Controller
         if (!empty($validated['order_id'])) {
             $order = Order::findOrFail($validated['order_id']);
             if ((int) $order->courier_id !== (int) $user->id) {
-                abort(403, 'Vous ne pouvez signaler un incident que sur vos propres courses.');
+                abort(403, __('Vous ne pouvez signaler un incident que sur vos propres courses.'));
             }
         }
 
@@ -635,7 +635,7 @@ class CourierController extends Controller
             $incident->order_id
         );
 
-        return redirect()->route('courier.incident')->with('success', "Incident #{$incident->id} transmis en direct à l'équipe Ops. Vous serez contacté(e) rapidement.");
+        return redirect()->route('courier.incident')->with('success', __('Incident #:id transmis en direct à l\'équipe Ops. Vous serez contacté(e) rapidement.', ['id' => $incident->id]));
     }
 
     /**
@@ -682,7 +682,7 @@ class CourierController extends Controller
 
         if ($existingCourier) {
             return back()->withInput()->withErrors([
-                'phone' => 'Ce numéro de téléphone est déjà enregistré en tant que livreur actif. Vous pouvez vous connecter directement.',
+                'phone' => __('Ce numéro de téléphone est déjà enregistré en tant que livreur actif. Vous pouvez vous connecter directement.'),
             ]);
         }
 
@@ -693,7 +693,7 @@ class CourierController extends Controller
 
         if ($pendingApp) {
             return back()->withInput()->withErrors([
-                'phone' => 'Une candidature avec ce numéro de téléphone est déjà en attente d\'examen par l\'administrateur.',
+                'phone' => __('Une candidature avec ce numéro de téléphone est déjà en attente d\'examen par l\'administrateur.'),
             ]);
         }
 

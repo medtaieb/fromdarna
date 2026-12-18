@@ -47,7 +47,7 @@ class OrderController extends Controller
 
         $items = $this->getCartItems($request);
         if ($items->isEmpty()) {
-            return back()->with('warning', 'Ajoutez d\'abord des produits au panier.');
+            return back()->with('warning', __('Ajoutez d\'abord des produits au panier.'));
         }
 
         $store = $items->first()->product->category->store;
@@ -57,7 +57,7 @@ class OrderController extends Controller
         $code = strtoupper(trim($validated['code']));
         $promo = PromoCode::whereRaw('UPPER(code) = ?', [$code])->first();
         if (!$promo) {
-            return back()->with('warning', "Code promo « {$code} » introuvable.");
+            return back()->with('warning', __('Code promo « :code » introuvable.', ['code' => $code]));
         }
 
         [$valid, $err, $discount] = $promo->evaluateForOrder($store->id, $subtotal, $fee, Auth::user());
@@ -66,7 +66,7 @@ class OrderController extends Controller
         }
 
         session(['applied_promo_code' => $promo->code]);
-        return back()->with('success', "Code promo « {$promo->code} » appliqué (−" . \App\Support\Money::tnd($discount) . ") !");
+        return back()->with('success', __('Code promo « :code » appliqué (−:amount) !', ['code' => $promo->code, 'amount' => \App\Support\Money::tnd($discount)]));
     }
 
     /**
@@ -75,7 +75,7 @@ class OrderController extends Controller
     public function removePromo()
     {
         session()->forget('applied_promo_code');
-        return back()->with('info', 'Code promo retiré.');
+        return back()->with('info', __('Code promo retiré.'));
     }
 
     /**
@@ -87,9 +87,9 @@ class OrderController extends Controller
 
         if (!$product->is_available) {
             if ($request->wantsJson() || $request->ajax()) {
-                return response()->json(['success' => false, 'message' => 'Ce produit est actuellement indisponible.'], 422);
+                return response()->json(['success' => false, 'message' => __('Ce produit est actuellement indisponible.')], 422);
             }
-            return back()->with('warning', "« {$product->name} » est actuellement indisponible.");
+            return back()->with('warning', __('« :name » est actuellement indisponible.', ['name' => $product->name]));
         }
 
         // Si le panier contient déjà des articles d'un autre restaurant, vider l'ancien pour éviter les conflits
@@ -149,7 +149,7 @@ class OrderController extends Controller
             $total = $this->cartTotal($request);
             return response()->json([
                 'success'              => true,
-                'message'              => "« {$product->name} » ajouté au panier.",
+                'message'              => __('« :name » ajouté au panier.', ['name' => $product->name]),
                 'cart_count'           => $count,
                 'cart_total'           => $total,
                 'cart_total_formatted' => \App\Support\Money::tnd($total),
@@ -157,7 +157,7 @@ class OrderController extends Controller
             ]);
         }
 
-        return back()->with('success', "« {$product->name} » ajouté au panier.");
+        return back()->with('success', __('« :name » ajouté au panier.', ['name' => $product->name]));
     }
 
     /**
@@ -210,7 +210,7 @@ class OrderController extends Controller
             ]);
         }
 
-        return back()->with('info', 'Article retiré du panier.');
+        return back()->with('info', __('Article retiré du panier.'));
     }
 
     /**
@@ -220,7 +220,7 @@ class OrderController extends Controller
     {
         CartItem::where('session_id', $request->session()->getId())->delete();
 
-        return redirect()->route('cart')->with('info', 'Votre panier a été vidé.');
+        return redirect()->route('cart')->with('info', __('Votre panier a été vidé.'));
     }
 
     // ── Commande ─────────────────────────────────────────────────────────
@@ -233,7 +233,7 @@ class OrderController extends Controller
         $items = $this->getCartItems($request);
 
         if ($items->isEmpty()) {
-            return redirect()->route('cart')->with('warning', 'Votre panier est vide.');
+            return redirect()->route('cart')->with('warning', __('Votre panier est vide.'));
         }
 
         $store    = $items->first()->product->category->store;
@@ -268,7 +268,7 @@ class OrderController extends Controller
         $items = $this->getCartItems($request);
 
         if ($items->isEmpty()) {
-            return redirect()->route('cart')->with('warning', 'Votre panier est vide.');
+            return redirect()->route('cart')->with('warning', __('Votre panier est vide.'));
         }
 
         $validated = $request->validate([
@@ -293,7 +293,7 @@ class OrderController extends Controller
         $fulfillment = $validated['fulfillment_type'] ?? 'immediate';
 
         if ($fulfillment !== 'takeaway' && empty(trim((string) ($validated['landmark'] ?? '')))) {
-            return back()->withInput()->withErrors(['landmark' => 'Le repère de livraison est obligatoire pour la livraison.']);
+            return back()->withInput()->withErrors(['landmark' => __('Le repère de livraison est obligatoire pour la livraison.')]);
         }
 
         // Idempotence : éviter les doublons si double-clic
@@ -308,36 +308,36 @@ class OrderController extends Controller
         // Vérifier disponibilité / horaires selon le mode choisi
         $scheduledAt = null;
         if ($fulfillment === 'immediate' && !$store->is_open) {
-            return back()->withInput()->with('warning', "Ce restaurant est actuellement fermé. Choisissez « Livraison programmée » pendant ses horaires ({$store->opening_time}–{$store->closing_time}).");
+            return back()->withInput()->with('warning', __('Ce restaurant est actuellement fermé. Choisissez « Livraison programmée » pendant ses horaires (:opening_time–:closing_time).', ['opening_time' => $store->opening_time, 'closing_time' => $store->closing_time]));
         }
 
         if ($fulfillment === 'scheduled') {
             if (!$store->allows_scheduled) {
-                return back()->withInput()->with('warning', 'Ce restaurant n\'accepte pas encore les commandes programmées.');
+                return back()->withInput()->with('warning', __('Ce restaurant n\'accepte pas encore les commandes programmées.'));
             }
             if (empty($validated['scheduled_for'])) {
-                return back()->withInput()->withErrors(['scheduled_for' => 'Veuillez choisir la date et l\'heure souhaitées.']);
+                return back()->withInput()->withErrors(['scheduled_for' => __('Veuillez choisir la date et l\'heure souhaitées.')]);
             }
             $scheduledAt = Carbon::parse($validated['scheduled_for']);
             if ($scheduledAt->isPast()) {
                 return back()->withInput()->withErrors([
-                    'scheduled_for' => 'La date et l\'heure programmées doivent être dans le futur.',
+                    'scheduled_for' => __('La date et l\'heure programmées doivent être dans le futur.'),
                 ]);
             }
             if (!$store->isOpenAtTime($scheduledAt)) {
                 return back()->withInput()->withErrors([
-                    'scheduled_for' => "Le restaurant est fermé à cette heure (horaires : {$store->opening_time} – {$store->closing_time}).",
+                    'scheduled_for' => __('Le restaurant est fermé à cette heure (horaires : :opening_time – :closing_time).', ['opening_time' => $store->opening_time, 'closing_time' => $store->closing_time]),
                 ]);
             }
         }
 
         if ($fulfillment === 'takeaway' && !$store->allows_takeaway) {
-            return back()->withInput()->with('warning', 'Ce restaurant ne propose pas le retrait sur place.');
+            return back()->withInput()->with('warning', __('Ce restaurant ne propose pas le retrait sur place.'));
         }
 
         $subtotal = $items->sum('line_total');
         if ($store->min_order_millimes > 0 && $subtotal < $store->min_order_millimes) {
-            return back()->withInput()->with('warning', 'Commande minimum chez ce restaurant : ' . \App\Support\Money::tnd($store->min_order_millimes) . '.');
+            return back()->withInput()->with('warning', __('Commande minimum chez ce restaurant : :amount.', ['amount' => \App\Support\Money::tnd($store->min_order_millimes)]));
         }
 
         $fee = $fulfillment === 'takeaway' ? 0 : (int) ($store->zone->delivery_fee_millimes ?? 3000);
@@ -440,7 +440,7 @@ class OrderController extends Controller
         });
 
         return redirect()->route('orders.show', $order->id)
-            ->with('success', "Commande {$order->ref} confirmée ! Le restaurant a été prévenu.");
+            ->with('success', __('Commande :ref confirmée ! Le restaurant a été prévenu.', ['ref' => $order->ref]));
     }
 
     /**
@@ -476,12 +476,12 @@ class OrderController extends Controller
         }
 
         if ($added === 0) {
-            return redirect()->route('store', $order->store_id)->with('warning', 'Les produits de cette commande ne sont plus disponibles actuellement.');
+            return redirect()->route('store', $order->store_id)->with('warning', __('Les produits de cette commande ne sont plus disponibles actuellement.'));
         }
 
-        $msg = "{$added} article(s) ajouté(s) au panier avec les prix actuels.";
+        $msg = __(':count article(s) ajouté(s) au panier avec les prix actuels.', ['count' => $added]);
         if (!empty($skipped)) {
-            $msg .= ' Indisponible(s) : ' . implode(', ', $skipped) . '.';
+            $msg .= ' ' . __('Indisponible(s) : :items.', ['items' => implode(', ', $skipped)]);
         }
 
         return redirect()->route('cart')->with('success', $msg);
@@ -498,11 +498,11 @@ class OrderController extends Controller
         }
 
         if ($order->status !== 'DELIVERED') {
-            return back()->with('warning', 'Vous pourrez noter cette commande uniquement après sa livraison.');
+            return back()->with('warning', __('Vous pourrez noter cette commande uniquement après sa livraison.'));
         }
 
         if ($order->review) {
-            return back()->with('info', 'Vous avez déjà évalué cette commande.');
+            return back()->with('info', __('Vous avez déjà évalué cette commande.'));
         }
 
         $validated = $request->validate([
@@ -546,7 +546,7 @@ class OrderController extends Controller
             $user
         );
 
-        return back()->with('success', 'Merci pour votre évaluation ! Elle aide toute la communauté FromDarna.');
+        return back()->with('success', __('Merci pour votre évaluation ! Elle aide toute la communauté FromDarna.'));
     }
 
     // ── Historique ───────────────────────────────────────────────────────
@@ -585,7 +585,7 @@ class OrderController extends Controller
     {
         $user = Auth::user();
         if ($order->user_id && (!$user || ((int) $user->id !== (int) $order->user_id && !$user->isOps()))) {
-            abort(403, 'Vous n\'êtes pas autorisé à consulter cette commande.');
+            abort(403, __('Vous n\'êtes pas autorisé à consulter cette commande.'));
         }
 
         $order->load([
@@ -620,11 +620,11 @@ class OrderController extends Controller
     {
         $user = Auth::user();
         if (!$user || (int) $order->user_id !== (int) $user->id) {
-            abort(403, 'Vous ne pouvez annuler que vos propres commandes.');
+            abort(403, __('Vous ne pouvez annuler que vos propres commandes.'));
         }
 
         if (!$order->canCustomerCancel()) {
-            return back()->with('warning', 'Cette commande ne peut plus être annulée car elle est déjà en cours de livraison ou terminée.');
+            return back()->with('warning', __('Cette commande ne peut plus être annulée car elle est déjà en cours de livraison ou terminée.'));
         }
 
         $validated = $request->validate([
@@ -676,7 +676,7 @@ class OrderController extends Controller
             );
         }
 
-        return redirect()->route('orders.show', $order->id)->with('info', "Commande #{$order->ref} annulée.");
+        return redirect()->route('orders.show', $order->id)->with('info', __('Commande #:ref annulée.', ['ref' => $order->ref]));
     }
 
     /**
@@ -714,7 +714,7 @@ class OrderController extends Controller
                 'lat'       => (float)($order->courier->courierLocation?->latitude ?? 36.6185),
                 'lng'       => (float)($order->courier->courierLocation?->longitude ?? 10.5020),
                 'heading'   => (float)($order->courier->courierLocation?->heading ?? 0),
-                'last_ping' => $order->courier->courierLocation?->last_ping_at?->diffForHumans() ?? 'Récemment',
+                'last_ping' => $order->courier->courierLocation?->last_ping_at?->diffForHumans() ?? __('Récemment'),
             ] : null,
         ]);
     }

@@ -16,17 +16,17 @@
         </div>
         <span class="mut" style="font-size:13px">
             {{ $store['kind'] }} · {{ $store->opening_time ?? '09:00' }}–{{ $store->closing_time ?? '23:30' }}
-            @if($isFavorite) · ❤️ Favori @endif
+            @if($isFavorite) · ❤️ {{ __('Favori') }} @endif
         </span>
         <div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px">
             @if ($store['open'])
-                <x-badge type="g" class="pulse">Ouvert</x-badge>
+                <x-badge type="g" class="pulse">{{ __('Ouvert') }}</x-badge>
             @else
-                <x-badge type="x">Fermé · Programmable</x-badge>
+                <x-badge type="x">{{ __('Fermé · Programmable') }}</x-badge>
             @endif
             <span class="mut" style="font-size:12.5px">
-                ≈ {{ $store['eta'] }} min · Livr. {{ \App\Support\Money::tnd($feeMillimes) }}
-                @if($store['min'] > 0) · Min. {{ \App\Support\Money::tnd($store['min']) }}@endif
+                ≈ {{ $store['eta'] }} {{ __('min') }} · {{ __('Livr.') }} {{ \App\Support\Money::tnd($feeMillimes) }}
+                @if($store['min'] > 0) · {{ __('Min.') }} {{ \App\Support\Money::tnd($store['min']) }}@endif
                 @if($distKm !== null) · 📍 {{ $distKm }} km @endif
             </span>
         </div>

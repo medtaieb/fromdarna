@@ -1,5 +1,5 @@
 @extends('layouts.site')
-@section('title', 'Confirmer la commande')
+@section('title', __('Confirmer la commande'))
 
 @push('styles')
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -26,12 +26,12 @@
 @endpush
 
 @section('content')
-<x-title title="Confirmer la commande" :sub="$store->name . ' · Horaires : ' . ($store->opening_time ?? '09:00') . '–' . ($store->closing_time ?? '23:30')" />
+<x-title :title="__('Confirmer la commande')" :sub="$store->name . ' · ' . __('Horaires') . ' : ' . ($store->opening_time ?? '09:00') . '–' . ($store->closing_time ?? '23:30')" />
 
 @if(session('warning'))<div class="flash warn" role="alert">{{ session('warning') }}</div>@endif
 @if($errors->any())
     <div class="flash warn" role="alert">
-        <ul style="margin:0;padding-left:18px">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+        <ul style="margin:0;padding-inline-start:18px">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
     </div>
 @endif
 
@@ -49,31 +49,31 @@
     <div class="stack">
         {{-- 1. Mode de réception (Immédiat, Programmé, Takeaway) --}}
         <x-card>
-            <h2>1. Mode de réception</h2>
+            <h2>1. {{ __('Mode de réception') }}</h2>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:8px">
                 <label class="ck" style="padding:10px;border:1.5px solid var(--line);border-radius:10px;opacity:{{ $store->is_open ? '1' : '0.55' }}">
                     <input type="radio" name="fulfillment_type" value="immediate" {{ old('fulfillment_type', $store->is_open ? 'immediate' : 'scheduled') === 'immediate' ? 'checked' : '' }} {{ $store->is_open ? '' : 'disabled' }}>
-                    <span>🛵 <b>Livraison immédiate</b><br><small class="mut">≈ {{ $store->eta }} min</small></span>
+                    <span>🛵 <b>{{ __('Livraison immédiate') }}</b><br><small class="mut">≈ {{ $store->eta }} {{ __('min') }}</small></span>
                 </label>
 
                 @if($store->allows_scheduled)
                     <label class="ck" style="padding:10px;border:1.5px solid var(--line);border-radius:10px">
                         <input type="radio" name="fulfillment_type" value="scheduled" {{ old('fulfillment_type', $store->is_open ? '' : 'scheduled') === 'scheduled' ? 'checked' : '' }}>
-                        <span>📅 <b>Programmée</b><br><small class="mut">Choisir date & heure</small></span>
+                        <span>📅 <b>{{ __('Programmée') }}</b><br><small class="mut">{{ __('Choisir date & heure') }}</small></span>
                     </label>
                 @endif
 
                 @if($store->allows_takeaway)
                     <label class="ck" style="padding:10px;border:1.5px solid var(--line);border-radius:10px">
                         <input type="radio" name="fulfillment_type" value="takeaway" {{ old('fulfillment_type') === 'takeaway' ? 'checked' : '' }}>
-                        <span>🛍️ <b>À emporter</b><br><small class="mut">Retrait au restaurant (0 TND)</small></span>
+                        <span>🛍️ <b>{{ __('À emporter') }}</b><br><small class="mut">{{ __('Retrait au restaurant (0 TND)') }}</small></span>
                     </label>
                 @endif
             </div>
 
             <div id="scheduled-wrap" style="margin-top:12px;display:{{ old('fulfillment_type', $store->is_open ? 'immediate' : 'scheduled') === 'scheduled' ? 'block' : 'none' }}">
                 <label class="f">
-                    Date et heure souhaitées (heures d'ouverture : {{ $store->opening_time ?? '09:00' }} – {{ $store->closing_time ?? '23:30' }})
+                    {{ __('Date et heure souhaitées') }} ({{ __('heures d\'ouverture') }} : {{ $store->opening_time ?? '09:00' }} – {{ $store->closing_time ?? '23:30' }})
                     <input type="datetime-local" name="scheduled_for" value="{{ old('scheduled_for', now()->addHour()->format('Y-m-d\TH:i')) }}">
                 </label>
             </div>
@@ -82,10 +82,10 @@
         {{-- 2. Adresse & GPS --}}
         <x-card id="delivery-address-card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-                <h2>2. Où livrer ?</h2>
+                <h2>2. {{ __('Où livrer ?') }}</h2>
                 @if($user)
                     <a href="{{ route('account') }}" class="mut" style="font-size:13px;color:var(--rust);text-decoration:none">
-                        Gérer mes adresses ({{ $savedAddresses->count() }}) ➔
+                        {{ __('Gérer mes adresses') }} ({{ $savedAddresses->count() }}) ➔
                     </a>
                 @endif
             </div>
@@ -93,7 +93,7 @@
             @if(isset($savedAddresses) && $savedAddresses->isNotEmpty())
                 <div style="margin-bottom:10px">
                     <label class="f" style="font-size:13px">
-                        Mes adresses enregistrées :
+                        {{ __('Mes adresses enregistrées :') }}
                         <select id="saved-address-select" style="margin-top:4px">
                             @foreach($savedAddresses as $addr)
                                 <option
@@ -117,9 +117,9 @@
 
             <div id="address-fields-wrap">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <label style="font-weight:600;font-size:14px">📍 Position exacte ({{ $store->zone->name }})</label>
+                    <label style="font-weight:600;font-size:14px">📍 {{ __('Position exacte') }} ({{ $store->zone->localized_name }})</label>
                     <button type="button" id="btn-geoloc" class="btn sm ghost" style="padding:4px 10px;font-size:12px">
-                        📡 Me géolocaliser (GPS)
+                        📡 {{ __('Me géolocaliser (GPS)') }}
                     </button>
                 </div>
 
@@ -127,36 +127,36 @@
 
                 <div class="map-controls">
                     <span class="mut" style="font-size:12px">
-                        📏 Distance estimée : <strong id="distance-display">—</strong> km
+                        📏 {{ __('Distance estimée') }} : <strong id="distance-display">—</strong> {{ __('km') }}
                     </span>
-                    <span id="coords-display" class="bd x" style="font-size:11px;font-family:monospace">
+                    <span id="coords-display" class="bd x" style="font-size:11px;font-family:monospace;direction:ltr">
                         {{ round($initLat, 5) }}, {{ round($initLng, 5) }}
                     </span>
                 </div>
 
-                <x-field label="Repère indispensable *" name="landmark" id="field_landmark" placeholder="En face de la pharmacie, portail vert…" :value="old('landmark', $savedAddress?->landmark)" />
+                <x-field :label="__('Repère indispensable *')" name="landmark" id="field_landmark" :placeholder="__('En face de la pharmacie, portail vert…')" :value="old('landmark', $savedAddress?->landmark)" />
                 <div class="grid g3">
-                    <x-field label="Bâtiment" name="building" id="field_building" :value="old('building', $savedAddress?->building)" />
-                    <x-field label="Étage" name="floor" id="field_floor" :value="old('floor', $savedAddress?->floor)" />
-                    <x-field label="Porte" name="door" id="field_door" :value="old('door', $savedAddress?->door)" />
+                    <x-field :label="__('Bâtiment')" name="building" id="field_building" :value="old('building', $savedAddress?->building)" />
+                    <x-field :label="__('Étage')" name="floor" id="field_floor" :value="old('floor', $savedAddress?->floor)" />
+                    <x-field :label="__('Porte')" name="door" id="field_door" :value="old('door', $savedAddress?->door)" />
                 </div>
             </div>
 
-            <x-field label="Téléphone pour le suivi *" name="phone" id="field_phone" type="tel" placeholder="+216 20 123 456" :value="old('phone', $savedAddress?->contact_phone ?? $user?->phone ?? '')" required />
-            <textarea name="note" class="f" placeholder="Note pour le restaurant ou livreur (sans piment, code interphone…)" style="margin-top:8px">{{ old('note') }}</textarea>
+            <x-field :label="__('Téléphone pour le suivi *')" name="phone" id="field_phone" type="tel" placeholder="+216 20 123 456" :value="old('phone', $savedAddress?->contact_phone ?? $user?->phone ?? '')" required />
+            <textarea name="note" class="f" placeholder="{{ __('Note pour le restaurant ou livreur (sans piment, code interphone…)') }}" style="margin-top:8px">{{ old('note') }}</textarea>
         </x-card>
 
         {{-- 3. Paiement --}}
         <x-card>
-            <h2>3. Paiement</h2>
-            <label class="ck"><input type="radio" name="payment" value="cash" {{ old('payment', 'cash') === 'cash' ? 'checked' : '' }}> 💵 Cash à la livraison (Espèces)</label>
-            <label class="ck"><input type="radio" name="payment" value="d17" {{ old('payment') === 'd17' ? 'checked' : '' }}> 📱 Paiement D17 (La Poste)</label>
-            <label class="ck"><input type="radio" name="payment" value="card" {{ old('payment') === 'card' ? 'checked' : '' }}> 💳 Carte bancaire en ligne</label>
+            <h2>3. {{ __('Paiement') }}</h2>
+            <label class="ck"><input type="radio" name="payment" value="cash" {{ old('payment', 'cash') === 'cash' ? 'checked' : '' }}> 💵 {{ __('Cash à la livraison (Espèces)') }}</label>
+            <label class="ck"><input type="radio" name="payment" value="d17" {{ old('payment') === 'd17' ? 'checked' : '' }}> 📱 {{ __('Paiement D17 (La Poste)') }}</label>
+            <label class="ck"><input type="radio" name="payment" value="card" {{ old('payment') === 'card' ? 'checked' : '' }}> 💳 {{ __('Carte bancaire en ligne') }}</label>
         </x-card>
     </div>
 
     <x-card>
-        <h2>Récapitulatif — {{ $store->name }}</h2>
+        <h2>{{ __('Récapitulatif') }} — {{ $store->name }}</h2>
         @foreach($items as $item)
             <div class="sum">
                 <span>
@@ -170,31 +170,31 @@
         @endforeach
 
         <div class="sum">
-            <span>Livraison ({{ $store->zone->name }})</span>
+            <span>{{ __('Livraison') }} ({{ $store->zone->localized_name }})</span>
             <span id="fee-display">{{ \App\Support\Money::tnd($fee) }}</span>
         </div>
 
         @if(($discount ?? 0) > 0)
             <div class="sum" style="color:#2E7D32">
-                <span>Remise ({{ $promo?->code }})</span>
+                <span>{{ __('Remise') }} ({{ $promo?->code }})</span>
                 <span>− {{ \App\Support\Money::tnd($discount) }}</span>
             </div>
         @endif
 
         <div style="margin:10px 0">
             <label class="f" style="font-size:12.5px">
-                Code promo (facultatif)
-                <input type="text" name="promo_code" value="{{ old('promo_code', $promo?->code) }}" placeholder="Ex: BIENVENUE10" style="text-transform:uppercase">
+                {{ __('Code promo (facultatif)') }}
+                <input type="text" name="promo_code" value="{{ old('promo_code', $promo?->code) }}" placeholder="{{ __('Ex :') }} BIENVENUE10" style="text-transform:uppercase">
             </label>
         </div>
 
         <div class="sum t">
-            <span>Total à payer</span>
+            <span>{{ __('Total à payer') }}</span>
             <span id="total-display">{{ \App\Support\Money::tnd($total) }}</span>
         </div>
 
-        <button class="btn block glow grad-animate" type="submit">✓ Confirmer la commande</button>
-        <a href="{{ route('cart') }}" class="btn ghost sm block" style="margin-top:8px">← Modifier le panier</a>
+        <button class="btn block glow grad-animate" type="submit">✓ {{ __('Confirmer la commande') }}</button>
+        <a href="{{ route('cart') }}" class="btn ghost sm block" style="margin-top:8px">{{ app()->getLocale() === 'ar' ? '→' : '←' }} {{ __('Modifier le panier') }}</a>
     </x-card>
 </form>
 
@@ -278,7 +278,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // Bascule mode réception (immédiat / programmé / takeaway)
-    const fmtTnd = (m) => (m / 1000).toFixed(3).replace('.', ',') + ' TND';
+    const fmtTnd = (m) => (m / 1000).toFixed(3).replace('.', ',') + ' ' + @js(app()->getLocale() === 'ar' ? 'د.ت' : 'TND');
     document.querySelectorAll('input[name="fulfillment_type"]').forEach(radio => {
         radio.addEventListener('change', () => {
             const mode = radio.value;

@@ -1,7 +1,7 @@
 @extends('layouts.auth')
-@section('title', ($noAdminExists ?? false) ? 'Initialisation Administrateur · FromDarna' : 'Espace Équipe · FromDarna')
-@section('headline', ($noAdminExists ?? false) ? 'Initialisation QG' : 'Espace Professionnel')
-@section('tagline', ($noAdminExists ?? false) ? 'Configuration de l’administrateur principal de la plateforme FromDarna.' : 'Accès réservé aux restaurants partenaires, coursiers et à l’équipe logistique de FromDarna.')
+@section('title', (($noAdminExists ?? false) ? __('Initialisation Administrateur') : __('Espace Équipe')) . ' · FromDarna')
+@section('headline', ($noAdminExists ?? false) ? __('Initialisation QG') : __('Espace Professionnel'))
+@section('tagline', ($noAdminExists ?? false) ? __('Configuration de l’administrateur principal de la plateforme FromDarna.') : __('Accès réservé aux restaurants partenaires, coursiers et à l’équipe logistique de FromDarna.'))
 
 @section('form')
 @if($noAdminExists ?? false)
@@ -9,17 +9,17 @@
     <form method="POST" action="{{ route('staff.setup.admin') }}" id="adminSetupForm">
         @csrf
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
-            <h1 style="font-size:1.5rem;margin:0;">Créer le compte Admin</h1>
-            <span class="bd r" style="font-size:12px;font-weight:700">Premier Accès</span>
+            <h1 style="font-size:1.5rem;margin:0;">{{ __('Créer le compte Admin') }}</h1>
+            <span class="bd r" style="font-size:12px;font-weight:700">{{ __('Premier Accès') }}</span>
         </div>
         
         <p class="mut" style="font-size:13.5px;line-height:1.5;margin-bottom:14px">
-            La plateforme est prête et vide. Créez votre compte <b>Administrateur Principal</b> pour accéder à la console de gestion.
+            {{ __('La plateforme est prête et vide. Créez votre compte') }} <b>{{ __('Administrateur Principal') }}</b> {{ __('pour accéder à la console de gestion.') }}
         </p>
 
         @if ($errors->any())
             <div class="al r mb" style="padding:10px 14px;font-size:13px;margin-bottom:14px;">
-                <ul style="margin:0;padding-left:16px;">
+                <ul style="margin:0;padding-inline-start:16px;">
                     @foreach ($errors->all() as $error)
                         <li>{{ $error }}</li>
                     @endforeach
@@ -29,13 +29,13 @@
 
         <div style="display:flex;flex-direction:column;gap:12px">
             <div style="display:flex;flex-direction:column;gap:4px">
-                <label for="adminName" style="font-weight:700;font-size:13.5px;color:var(--tx)">Votre Nom et Prénom *</label>
+                <label for="adminName" style="font-weight:700;font-size:13.5px;color:var(--tx)">{{ __('Votre Nom et Prénom *') }}</label>
                 <input 
                     id="adminName"
                     type="text" 
                     name="name" 
                     value="{{ old('name') }}" 
-                    placeholder="Ex: Mohamed Taieb" 
+                    placeholder="{{ __('Ex :') }} Mohamed Taieb" 
                     required 
                     autocomplete="name"
                 >
@@ -43,7 +43,7 @@
 
             <div class="grid g2" style="gap:10px">
                 <div style="display:flex;flex-direction:column;gap:4px">
-                    <label for="adminEmail" style="font-weight:700;font-size:13.5px;color:var(--tx)">Email Admin *</label>
+                    <label for="adminEmail" style="font-weight:700;font-size:13.5px;color:var(--tx)">{{ __('Email Admin *') }}</label>
                     <input 
                         id="adminEmail"
                         type="email" 
@@ -56,13 +56,13 @@
                 </div>
 
                 <div style="display:flex;flex-direction:column;gap:4px">
-                    <label for="adminPhone" style="font-weight:700;font-size:13.5px;color:var(--tx)">Téléphone *</label>
+                    <label for="adminPhone" style="font-weight:700;font-size:13.5px;color:var(--tx)">{{ __('Téléphone *') }}</label>
                     <input 
                         id="adminPhone"
                         type="tel" 
                         name="phone" 
                         value="{{ old('phone') }}" 
-                        placeholder="Ex: 98123456" 
+                        placeholder="{{ __('Ex :') }} 98123456" 
                         required 
                         autocomplete="tel"
                     >
@@ -71,23 +71,23 @@
 
             <div class="grid g2" style="gap:10px">
                 <div style="display:flex;flex-direction:column;gap:4px">
-                    <label for="adminPassword" style="font-weight:700;font-size:13.5px;color:var(--tx)">Mot de passe *</label>
+                    <label for="adminPassword" style="font-weight:700;font-size:13.5px;color:var(--tx)">{{ __('Mot de passe *') }}</label>
                     <input 
                         id="adminPassword"
                         type="password" 
                         name="password" 
-                        placeholder="Au moins 6 car." 
+                        placeholder="{{ __('Au moins 6 car.') }}" 
                         required 
                         autocomplete="new-password"
                     >
                 </div>
                 <div style="display:flex;flex-direction:column;gap:4px">
-                    <label for="adminPasswordConf" style="font-weight:700;font-size:13.5px;color:var(--tx)">Confirmation *</label>
+                    <label for="adminPasswordConf" style="font-weight:700;font-size:13.5px;color:var(--tx)">{{ __('Confirmation *') }}</label>
                     <input 
                         id="adminPasswordConf"
                         type="password" 
                         name="password_confirmation" 
-                        placeholder="Répétez mot de passe" 
+                        placeholder="{{ __('Répétez mot de passe') }}" 
                         required 
                         autocomplete="new-password"
                     >
@@ -95,15 +95,15 @@
             </div>
 
             <button class="btn block glow" type="submit" style="margin-top:6px;padding:12px;font-size:15px">
-                ✓ Créer l'Administrateur & Accéder à la Console
+                ✓ {{ __('Créer l\'Administrateur & Accéder à la Console') }}
             </button>
         </div>
     </form>
 @else
 <div class="auth-box" style="width:380px;max-width:100%;display:flex;flex-direction:column;gap:14px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
-        <h1 style="font-size:1.5rem;margin:0;">Portail Professionnel</h1>
-        <span class="bd x" style="font-size:12px;font-weight:700">Accès Équipe</span>
+        <h1 style="font-size:1.5rem;margin:0;">{{ __('Portail Professionnel') }}</h1>
+        <span class="bd x" style="font-size:12px;font-weight:700">{{ __('Accès Équipe') }}</span>
     </div>
 
     @if(session('success'))
@@ -127,10 +127,10 @@
     {{-- Onglets de sélection du rôle --}}
     <div style="display:flex;gap:8px;margin-bottom:8px;">
         <button type="button" id="tabCourier" style="flex:1;padding:10px;border:none;background:var(--olive);color:#fff;border-radius:10px;font-weight:700;font-size:13.5px;cursor:pointer;transition:all .2s;">
-            🛵 Espace Livreur
+            🛵 {{ __('Espace Livreur') }}
         </button>
         <button type="button" id="tabStaff" style="flex:1;padding:10px;border:1.5px solid var(--line);background:transparent;color:var(--tx);border-radius:10px;font-weight:700;font-size:13.5px;cursor:pointer;transition:all .2s;">
-            🏢 Restaurant & Admin
+            🏢 {{ __('Restaurant & Admin') }}
         </button>
     </div>
 
@@ -139,7 +139,7 @@
         <form method="POST" action="{{ route('staff.courier.login') }}" style="width:100%;display:flex;flex-direction:column;gap:12px;">
             @csrf
             <p class="mut" style="font-size:13.5px;line-height:1.5;margin:0">
-                Connectez-vous avec votre identifiant (téléphone ou email) et votre mot de passe. L'accès est activé dès acceptation par l'administrateur.
+                {{ __('Connectez-vous avec votre identifiant (téléphone ou email) et votre mot de passe. L\'accès est activé dès acceptation par l\'administrateur.') }}
             </p>
 
             @if($errors->has('login') || $errors->has('password'))
@@ -149,20 +149,20 @@
             @endif
 
             <div style="display:flex;flex-direction:column;gap:5px">
-                <label for="courierLogin" style="font-weight:700;font-size:13.5px;color:var(--tx)">Téléphone ou Email *</label>
+                <label for="courierLogin" style="font-weight:700;font-size:13.5px;color:var(--tx)">{{ __('Téléphone ou Email *') }}</label>
                 <input 
                     id="courierLogin"
                     type="text" 
                     name="login" 
                     value="{{ old('login') }}" 
-                    placeholder="Ex: 98123456 ou livreur@fromdarna.tn" 
+                    placeholder="{{ __('Ex : 98123456 ou livreur@fromdarna.tn') }}" 
                     required 
                     autocomplete="username"
                 >
             </div>
 
             <div style="display:flex;flex-direction:column;gap:5px">
-                <label for="courierPassword" style="font-weight:700;font-size:13.5px;color:var(--tx)">Mot de passe *</label>
+                <label for="courierPassword" style="font-weight:700;font-size:13.5px;color:var(--tx)">{{ __('Mot de passe *') }}</label>
                 <input 
                     id="courierPassword"
                     type="password" 
@@ -174,13 +174,13 @@
             </div>
 
             <button class="btn olive block" type="submit" style="padding:12px;font-size:15px;font-weight:700">
-                Se connecter à mon espace livreur 🛵
+                {{ __('Se connecter à mon espace livreur') }} 🛵
             </button>
 
-            <div style="margin-top:4px;padding:10px 12px;background:#F9F7F3;border-radius:8px;font-size:12.5px;color:var(--tx);line-height:1.5">
-                💡 <b>Nouveau livreur ?</b> Envoyez d'abord votre candidature.<br>
+            <div style="margin-top:4px;padding:10px 12px;background:rgba(255,244,210,.06);border:1px solid var(--line);border-radius:8px;font-size:12.5px;color:var(--tx);line-height:1.5">
+                💡 <b>{{ __('Nouveau livreur ?') }}</b> {{ __('Envoyez d\'abord votre candidature.') }}<br>
                 <a href="{{ route('courier.apply') }}" style="color:var(--rust);font-weight:700;display:inline-block;margin-top:4px">
-                    ➔ Postuler via « Devenir livreur »
+                    {{ app()->getLocale() === 'ar' ? '⬅' : '➔' }} {{ __('Postuler via « Devenir livreur »') }}
                 </a>
             </div>
         </form>
@@ -191,7 +191,7 @@
         <form method="POST" action="{{ route('staff.attempt') }}" id="staffForm" style="width:100%;display:flex;flex-direction:column;gap:12px;">
             @csrf
             <p class="mut" style="font-size:13.5px;line-height:1.5;margin:0">
-                Espace réservé aux gérants de restaurants partenaires et aux administrateurs de FromDarna.
+                {{ __('Espace réservé aux gérants de restaurants partenaires et aux administrateurs de FromDarna.') }}
             </p>
 
             @error('email')
@@ -201,20 +201,20 @@
             @enderror
 
             <div style="display:flex;flex-direction:column;gap:5px">
-                <label for="staffEmail" style="font-weight:700;font-size:13.5px;color:var(--tx)">Email professionnel</label>
+                <label for="staffEmail" style="font-weight:700;font-size:13.5px;color:var(--tx)">{{ __('Email professionnel') }}</label>
                 <input 
                     id="staffEmail"
                     type="email" 
                     name="email" 
                     value="{{ old('email') }}" 
-                    placeholder="contact@exemple.tn" 
+                    placeholder="contact@exemple.tn" dir="ltr" 
                     required
                     autocomplete="email"
                 >
             </div>
 
             <div style="display:flex;flex-direction:column;gap:5px">
-                <label for="staffPassword" style="font-weight:700;font-size:13.5px;color:var(--tx)">Mot de passe</label>
+                <label for="staffPassword" style="font-weight:700;font-size:13.5px;color:var(--tx)">{{ __('Mot de passe') }}</label>
                 <input 
                     id="staffPassword"
                     type="password" 
@@ -226,17 +226,17 @@
             </div>
 
             <button class="btn block" type="submit" style="padding:12px;font-size:15px;font-weight:700">
-                Se connecter à la console ➔
+                {{ __('Se connecter à la console') }} {{ app()->getLocale() === 'ar' ? '⬅' : '➔' }}
             </button>
         </form>
     </div>
 
     <div style="border-top:1px solid var(--line);padding-top:14px;margin-top:8px;display:flex;flex-direction:column;gap:8px;text-align:center">
         <a class="mut" href="{{ route('login') }}" style="font-size:13px;color:var(--rust);font-weight:600;text-decoration:none">
-            👤 Vous êtes client ? <u>Accéder à l'espace commande</u>
+            👤 {{ __('Vous êtes client ?') }} <u>{{ __('Accéder à l\'espace commande') }}</u>
         </a>
         <a class="mut" href="{{ route('home') }}" style="font-size:12.5px">
-            ← Retour à l’accueil
+            {{ app()->getLocale() === 'ar' ? '→' : '←' }} {{ __('Retour à l’accueil') }}
         </a>
     </div>
 </div>

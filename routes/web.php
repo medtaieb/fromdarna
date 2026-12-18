@@ -13,6 +13,15 @@ use Illuminate\Support\Facades\Route;
 // ── Public ───────────────────────────────────────────────
 Route::get('/', HomeController::class)->name('home');
 
+// ── Langue de l'interface (bouton FR / ع) ─────────────────
+Route::get('/langue/{locale}', function (string $locale) {
+    session(['locale' => $locale]);
+    if ($user = auth()->user()) {
+        $user->forceFill(['language' => $locale])->save();
+    }
+    return redirect()->back(fallback: route('feed'));
+})->whereIn('locale', ['fr', 'ar'])->name('locale.switch');
+
 // ── Authentification Client ─────────────────────────────────
 Route::get('/connexion', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/connexion', [AuthController::class, 'customerLogin'])->name('login.submit');

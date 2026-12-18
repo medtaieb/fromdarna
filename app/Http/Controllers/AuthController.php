@@ -49,7 +49,7 @@ class AuthController extends Controller
         // Vérification de validité minimale pour un numéro tunisien (8 chiffres après +216)
         if (strlen($rawPhone) !== 12) {
             return back()->withErrors([
-                'phone' => 'Numéro de téléphone invalide. Veuillez entrer un numéro tunisien à 8 chiffres (ex: 20 123 456).'
+                'phone' => __('Numéro de téléphone invalide. Veuillez entrer un numéro tunisien à 8 chiffres (ex: 20 123 456).')
             ])->withInput();
         }
 
@@ -59,7 +59,7 @@ class AuthController extends Controller
         if ($user) {
             if ($user->status === 'suspended') {
                 return back()->withErrors([
-                    'phone' => 'Ce compte a été suspendu par l\'administration FromDarna.'
+                    'phone' => __('Ce compte a été suspendu par l\'administration FromDarna.')
                 ])->withInput();
             }
 
@@ -84,7 +84,7 @@ class AuthController extends Controller
         \App\Models\CartItem::where('session_id', $oldSessionId)
             ->update(['session_id' => $newSessionId, 'user_id' => $user->id]);
 
-        return redirect()->intended(route('feed'))->with('success', "Bienvenue {$user->name} ! Connexion réussie.");
+        return redirect()->intended(route('feed'))->with('success', __('Bienvenue :name ! Connexion réussie.', ['name' => $user->name]));
     }
 
     /**
@@ -117,19 +117,19 @@ class AuthController extends Controller
 
         $phone = session('auth_phone');
         if (!$phone) {
-            return redirect()->route('login')->with('error', 'Session expirée, veuillez recommencer.');
+            return redirect()->route('login')->with('error', __('Session expirée, veuillez recommencer.'));
         }
 
         $user = User::where('phone', $phone)->first();
 
         if (!$user) {
-            return redirect()->route('login')->with('error', 'Utilisateur introuvable.');
+            return redirect()->route('login')->with('error', __('Utilisateur introuvable.'));
         }
 
         // Vérification de la validité temporelle
         if (!$user->otp_expires_at || now()->isAfter($user->otp_expires_at)) {
             return back()->withErrors([
-                'otp' => 'Le code de vérification a expiré. Veuillez demander un nouveau code.'
+                'otp' => __('Le code de vérification a expiré. Veuillez demander un nouveau code.')
             ]);
         }
 
@@ -142,13 +142,13 @@ class AuthController extends Controller
             // Invalider le code après trop d'échecs
             $user->update(['otp_code' => null, 'otp_expires_at' => null]);
             session()->forget(['auth_phone', 'otp_verify_attempts']);
-            return redirect()->route('login')->with('error', 'Nombre maximal de tentatives dépassé. Veuillez demander un nouveau code.');
+            return redirect()->route('login')->with('error', __('Nombre maximal de tentatives dépassé. Veuillez demander un nouveau code.'));
         }
 
         // Vérification de l'exactitude du code
         if ($user->otp_code !== $code) {
             $remaining = $maxAttempts - $attempts;
-            $msg = "Code incorrect. " . ($remaining > 0 ? "Il vous reste {$remaining} tentative(s)." : "Code invalidé.");
+            $msg = __('Code incorrect.') . ' ' . ($remaining > 0 ? __('Il vous reste :count tentative(s).', ['count' => $remaining]) : __('Code invalidé.'));
             return back()->withErrors(['otp' => $msg]);
         }
 
@@ -162,7 +162,7 @@ class AuthController extends Controller
         Auth::login($user, true);
         session()->forget(['auth_phone', 'otp_verify_attempts']);
 
-        return redirect()->route('feed')->with('success', 'Connexion réussie ! Bienvenue sur FromDarna.');
+        return redirect()->route('feed')->with('success', __('Connexion réussie ! Bienvenue sur FromDarna.'));
     }
 
     /**
@@ -185,7 +185,7 @@ class AuthController extends Controller
     public function setupFirstAdmin(Request $request)
     {
         if (User::whereIn('role', ['admin', 'ops'])->exists()) {
-            return redirect()->route('staff.login')->with('error', 'Un compte administrateur est déjà configuré.');
+            return redirect()->route('staff.login')->with('error', __('Un compte administrateur est déjà configuré.'));
         }
 
         $validated = $request->validate([
@@ -215,7 +215,7 @@ class AuthController extends Controller
 
         Auth::login($admin, true);
 
-        return redirect()->route('ops.dashboard')->with('success', "Bienvenue {$admin->name} ! Votre compte Administrateur a été configuré avec succès.");
+        return redirect()->route('ops.dashboard')->with('success', __('Bienvenue :name ! Votre compte Administrateur a été configuré avec succès.', ['name' => $admin->name]));
     }
 
     /**
@@ -242,7 +242,7 @@ class AuthController extends Controller
                 $request->session()->regenerateToken();
 
                 return back()->withErrors([
-                    'email' => 'Accès restreint : Cet espace est strictement réservé au personnel (Administrateurs, Restaurateurs et Livreurs). Les clients se connectent via leur numéro de téléphone.',
+                    'email' => __('Accès restreint : Cet espace est strictement réservé au personnel (Administrateurs, Restaurateurs et Livreurs). Les clients se connectent via leur numéro de téléphone.'),
                 ])->onlyInput('email');
             }
 
@@ -253,7 +253,7 @@ class AuthController extends Controller
                 $request->session()->regenerateToken();
 
                 return back()->withErrors([
-                    'email' => "Votre candidature de livreur est en cours d'examen par l'administration FromDarna. Votre compte sera activé dès validation.",
+                    'email' => __('Votre candidature de livreur est en cours d\'examen par l\'administration FromDarna. Votre compte sera activé dès validation.'),
                 ])->onlyInput('email');
             }
 
@@ -263,7 +263,7 @@ class AuthController extends Controller
                 $request->session()->regenerateToken();
 
                 return back()->withErrors([
-                    'email' => 'Ce compte a été suspendu par l\'administration FromDarna.',
+                    'email' => __('Ce compte a été suspendu par l\'administration FromDarna.'),
                 ])->onlyInput('email');
             }
 
@@ -277,7 +277,7 @@ class AuthController extends Controller
         }
 
         return back()->withErrors([
-            'email' => 'Identifiants incorrects. Vérifiez votre email et mot de passe.',
+            'email' => __('Identifiants incorrects. Vérifiez votre email et mot de passe.'),
         ])->onlyInput('email');
     }
 
@@ -322,20 +322,20 @@ class AuthController extends Controller
 
         if ($courier) {
             if ($courier->status === 'pending') {
-                return back()->withInput($request->only('login'))->with('warning', "⏳ Votre candidature de livreur est en cours d'examen par l'administrateur. Votre espace sera activé dès son acceptation.");
+                return back()->withInput($request->only('login'))->with('warning', __('⏳ Votre candidature de livreur est en cours d\'examen par l\'administrateur. Votre espace sera activé dès son acceptation.'));
             }
 
             if ($courier->status !== 'active') {
-                return back()->withInput($request->only('login'))->with('error', "Votre compte livreur est suspendu ou inactif. Contactez l'administration FromDarna.");
+                return back()->withInput($request->only('login'))->with('error', __('Votre compte livreur est suspendu ou inactif. Contactez l\'administration FromDarna.'));
             }
 
             if (empty($courier->password)) {
-                return back()->withInput($request->only('login'))->with('warning', "Aucun mot de passe n'est encore configuré sur ce compte livreur. Demandez à l'administrateur de définir votre mot de passe.");
+                return back()->withInput($request->only('login'))->with('warning', __('Aucun mot de passe n\'est encore configuré sur ce compte livreur. Demandez à l\'administrateur de définir votre mot de passe.'));
             }
 
             if (!Hash::check($validated['password'], $courier->password)) {
                 return back()->withErrors([
-                    'login' => 'Identifiant ou mot de passe incorrect.',
+                    'login' => __('Identifiant ou mot de passe incorrect.'),
                 ])->withInput($request->only('login'));
             }
 
@@ -352,7 +352,7 @@ class AuthController extends Controller
                 ]
             );
 
-            return redirect()->route('courier.dashboard')->with('success', "Bienvenue {$courier->name} ! Vous êtes connecté à votre espace livreur.");
+            return redirect()->route('courier.dashboard')->with('success', __('Bienvenue :name ! Vous êtes connecté à votre espace livreur.', ['name' => $courier->name]));
         }
 
         // 2. Vérifier si une candidature existe pour cet identifiant
@@ -366,15 +366,15 @@ class AuthController extends Controller
 
         if ($application) {
             if ($application->status === 'pending') {
-                return back()->withInput($request->only('login'))->with('warning', "⏳ Votre demande est en attente d'approbation par l'administrateur. Votre espace sera débloqué dès son acceptation.");
+                return back()->withInput($request->only('login'))->with('warning', __('⏳ Votre demande est en attente d\'approbation par l\'administrateur. Votre espace sera débloqué dès son acceptation.'));
             }
             if ($application->status === 'rejected') {
-                return back()->withInput($request->only('login'))->with('error', "Votre candidature n'a pas été retenue par l'administration (" . ($application->rejection_reason ?: 'Dossier non validé') . ").");
+                return back()->withInput($request->only('login'))->with('error', __('Votre candidature n\'a pas été retenue par l\'administration (:reason).', ['reason' => $application->rejection_reason ?: __('Dossier non validé')]));
             }
         }
 
         return back()->withErrors([
-            'login' => 'Identifiant ou mot de passe incorrect, ou aucune candidature trouvée.',
+            'login' => __('Identifiant ou mot de passe incorrect, ou aucune candidature trouvée.'),
         ])->withInput($request->only('login'));
     }
 
@@ -401,10 +401,10 @@ class AuthController extends Controller
         if ($code === '123456' || empty($code)) {
             session(['mfa_verified' => true]);
             session()->forget('mfa_pending');
-            return redirect()->route('ops.dashboard')->with('success', 'Authentification sécurisée réussie.');
+            return redirect()->route('ops.dashboard')->with('success', __('Authentification sécurisée réussie.'));
         }
 
-        return back()->withErrors(['totp' => 'Code de sécurité invalide. (Code de test : 123456)']);
+        return back()->withErrors(['totp' => __('Code de sécurité invalide. (Code de test : 123456)')]);
     }
 
     /**
@@ -422,10 +422,10 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         if ($isStaff || Str::contains(url()->previous(), ['partenaire', 'livreur', 'ops', 'staff'])) {
-            return redirect()->route('staff.login')->with('info', 'Vous avez été déconnecté avec succès.');
+            return redirect()->route('staff.login')->with('info', __('Vous avez été déconnecté avec succès.'));
         }
 
-        return redirect()->route('home')->with('info', 'Vous êtes maintenant déconnecté.');
+        return redirect()->route('home')->with('info', __('Vous êtes maintenant déconnecté.'));
     }
 
     /**

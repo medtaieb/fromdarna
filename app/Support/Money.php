@@ -7,7 +7,9 @@ class Money
 {
     public static function tnd(int $millimes): string
     {
-        return number_format($millimes / 1000, 3, ',', ' ') . ' TND';
+        $currency = app()->getLocale() === 'ar' ? 'د.ت' : 'TND';
+
+        return number_format($millimes / 1000, 3, ',', ' ') . ' ' . $currency;
     }
 
     /**

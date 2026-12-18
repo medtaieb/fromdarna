@@ -73,7 +73,7 @@ class Order extends Model
 
     public function statusLabel(): string
     {
-        return self::STATUS_LABELS[$this->status][0] ?? $this->status;
+        return isset(self::STATUS_LABELS[$this->status]) ? __(self::STATUS_LABELS[$this->status][0]) : $this->status;
     }
 
     public function statusBadgeType(): string
@@ -86,7 +86,7 @@ class Order extends Model
         if (!$this->delivery_status) {
             return null;
         }
-        return self::DELIVERY_STATUS_LABELS[$this->delivery_status][0] ?? $this->delivery_status;
+        return isset(self::DELIVERY_STATUS_LABELS[$this->delivery_status]) ? __(self::DELIVERY_STATUS_LABELS[$this->delivery_status][0]) : $this->delivery_status;
     }
 
     public function deliveryStatusBadgeType(): string
@@ -167,9 +167,9 @@ class Order extends Model
     public function fulfillmentLabel(): string
     {
         return match ($this->fulfillment_type) {
-            'scheduled' => 'Programmée (' . ($this->scheduled_for?->format('d/m H:i') ?? '') . ')',
-            'takeaway'  => 'À emporter (Click & Collect)',
-            default     => 'Livraison immédiate',
+            'scheduled' => __('Programmée') . ' (' . ($this->scheduled_for?->format('d/m H:i') ?? '') . ')',
+            'takeaway'  => __('À emporter (Click & Collect)'),
+            default     => __('Livraison immédiate'),
         };
     }
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14,6 +14,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=DM+Sans:wght@400;500;700&family=Cairo:wght@600;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/cooked.css') }}">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    @if (app()->getLocale() === 'ar')
+        <link rel="stylesheet" href="{{ asset('css/rtl.css') }}">
+    @endif
     @stack('styles')
 </head>
 <body class="@yield('bodyclass')">

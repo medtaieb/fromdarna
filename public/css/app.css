@@ -212,3 +212,19 @@ button.btn{border:0;font:700 15px "DM Sans",sans-serif;cursor:pointer}
 @media(max-width:360px){
  .g4{grid-template-columns:1fr}
 }
+
+/* Bouton de langue FR / ع */
+.lang-switch{display:inline-flex;flex:none;border:1px solid var(--line);border-radius:99px;overflow:hidden;background:var(--card)}
+.lang-switch a{min-width:38px;min-height:34px;padding:0 10px;display:grid;place-items:center;text-decoration:none;font-weight:700;font-size:14px;color:var(--mut)}
+.lang-switch a[lang=ar]{font-family:Cairo,"DM Sans",sans-serif;font-size:16px}
+.lang-switch a.on{background:var(--rust);color:#fff}
+.auth-form>.lang-switch{align-self:flex-end;margin-bottom:12px}
+.side .lang-switch{margin:4px 8px 12px;align-self:flex-start;background:transparent;border-color:rgba(255,244,210,.25)}
+.side .lang-switch a{color:#E8D6B4}.side .lang-switch a.on{color:#fff}
+
+/* Écran de connexion sur téléphone : la colonne ne doit jamais dépasser l'écran (formulaire 380px + marges) */
+@media(max-width:860px){
+ .auth{grid-template-columns:minmax(0,1fr)}
+ .auth-form{padding:24px 16px;min-width:0}
+ .auth-form form,.auth-form .auth-box{width:100%;max-width:380px;min-width:0}
+}

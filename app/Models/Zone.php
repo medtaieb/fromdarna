@@ -26,6 +26,12 @@ class Zone extends Model
         'estimated_delivery_minutes' => 'integer',
     ];
 
+    /** Nom de la ville dans la langue de l'interface (ar_name en arabe, sinon name). */
+    public function getLocalizedNameAttribute(): string
+    {
+        return app()->getLocale() === 'ar' && $this->ar_name ? $this->ar_name : $this->name;
+    }
+
     public function stores(): HasMany
     {
         return $this->hasMany(Store::class);

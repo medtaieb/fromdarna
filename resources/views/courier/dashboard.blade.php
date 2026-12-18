@@ -1,23 +1,23 @@
 @extends('layouts.portal')
 @section('role', 'courier')
-@section('title', 'Ma course · ' . ($user->name ?? 'Livreur'))
+@section('title', __('Ma course') . ' · ' . ($user->name ?? __('Livreur')))
 
 @section('content')
 @php
     $isOnline = (bool) ($courierLocation?->is_online);
 @endphp
-<x-title :title="'Bonjour ' . ($user->name ?? 'Livreur')" :sub="'Grombalia · ' . ($user->isCashLimitExceeded() ? 'Plafond cash atteint' : ($isOnline ? 'Disponible pour les restaurants' : 'En pause'))">
+<x-title :title="__('Bonjour') . ' ' . ($user->name ?? __('Livreur'))" :sub="__('Grombalia') . ' · ' . ($user->isCashLimitExceeded() ? __('Plafond cash atteint') : ($isOnline ? __('Disponible pour les restaurants') : __('En pause')))">
     <x-slot name="actions">
         @if($isLimitExceeded)
-            <span class="bd r pulse">⚠️ Plafond 150 TND dépassé</span>
+            <span class="bd r pulse">⚠️ {{ __('Plafond 150 TND dépassé') }}</span>
         @endif
         <form method="POST" action="{{ route('courier.availability.toggle') }}" style="display:inline">
             @csrf
             <button type="submit" class="btn sm {{ $isOnline ? 'olive' : 'ghost' }}">
                 @if($isOnline)
-                    <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:4px"></span>🟢 Disponible (Prêt)
+                    <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-inline-end:4px"></span>🟢 {{ __('Disponible (Prêt)') }}
                 @else
-                    ⚪ En pause (Passer disponible)
+                    ⚪ {{ __('En pause (Passer disponible)') }}
                 @endif
             </button>
         </form>
@@ -29,12 +29,12 @@
 @if(session('warning'))<div class="flash warn" role="alert">{{ session('warning') }}</div>@endif
 
 @if(isset($notifications) && $notifications->isNotEmpty())
-    <x-card style="margin-bottom:14px;border-left:4px solid var(--rust);background:#FFFDF8">
+    <x-card style="margin-bottom:14px;border-inline-start:4px solid var(--rust);background:#FFFDF8">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <h2 style="margin:0;font-size:16px">🔔 Notifications de mission ({{ $notifications->count() }})</h2>
+            <h2 style="margin:0;font-size:16px">🔔 {{ __('Notifications de mission') }} ({{ $notifications->count() }})</h2>
             <form method="POST" action="{{ route('notifications.readAll') }}">
                 @csrf
-                <button class="btn ghost sm" type="submit">Tout marquer comme lu</button>
+                <button class="btn ghost sm" type="submit">{{ __('Tout marquer comme lu') }}</button>
             </form>
         </div>
         <div style="display:flex;flex-direction:column;gap:6px">
@@ -53,10 +53,10 @@
 <div class="flash warn glow" role="alert" style="border-color:#C41317;margin-bottom:16px">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
         <div>
-            <strong style="color:var(--tomate);font-size:15px">🛑 Plafond de cash atteint ({{ \App\Support\Money::tnd($heldCash) }} / {{ \App\Support\Money::tnd($cashLimit) }})</strong>
-            <p style="margin:4px 0 0;font-size:13px">Pour des raisons de sécurité, vous ne pouvez plus accepter de courses en cash tant que vous n'avez pas déposé vos encaissements au bureau FromDarna de Grombalia.</p>
+            <strong style="color:var(--tomate);font-size:15px">🛑 {{ __('Plafond de cash atteint') }} ({{ \App\Support\Money::tnd($heldCash) }} / {{ \App\Support\Money::tnd($cashLimit) }})</strong>
+            <p style="margin:4px 0 0;font-size:13px">{{ __('Pour des raisons de sécurité, vous ne pouvez plus accepter de courses en cash tant que vous n\'avez pas déposé vos encaissements au bureau FromDarna de Grombalia.') }}</p>
         </div>
-        <x-btn :href="route('courier.cash')" variant="red" size="sm" class="glow">Déposer mon cash au QG</x-btn>
+        <x-btn :href="route('courier.cash')" variant="red" size="sm" class="glow">{{ __('Déposer mon cash au QG') }}</x-btn>
     </div>
 </div>
 @endif
@@ -65,34 +65,34 @@
 @if($availableOrder && !$activeOrder)
 <div class="al glow border-grad" style="margin-bottom:16px">
     <div>
-        <strong>Nouvelle course proposée !</strong> ·
-        {{ $availableOrder->store->name }} ➔ {{ $availableOrder->delivery_landmark ?? $availableOrder->delivery_city }} ·
-        Cash à encaisser : <strong>{{ \App\Support\Money::tnd($availableOrder->total_millimes) }}</strong>
+        <strong>{{ __('Nouvelle course proposée !') }}</strong> ·
+        {{ $availableOrder->store->name }} {{ app()->getLocale() === 'ar' ? '⬅' : '➔' }} {{ $availableOrder->delivery_landmark ?? $availableOrder->delivery_city }} ·
+        {{ __('Cash à encaisser :') }} <strong>{{ \App\Support\Money::tnd($availableOrder->total_millimes) }}</strong>
     </div>
     <span class="acts">
         @if(!$isLimitExceeded)
             <form method="POST" action="{{ route('courier.order.status', $availableOrder) }}" style="display:inline">
                 @csrf
                 <input type="hidden" name="status" value="ACCEPTED">
-                <button class="btn olive sm glow" type="submit">✓ Accepter la course</button>
+                <button class="btn olive sm glow" type="submit">✓ {{ __('Accepter la course') }}</button>
             </form>
         @else
-            <button class="btn sm" disabled title="Plafond dépassé">Bloqué (Remise requise)</button>
+            <button class="btn sm" disabled title="{{ __('Plafond dépassé') }}">{{ __('Bloqué (Remise requise)') }}</button>
         @endif
         <form method="POST" action="{{ route('courier.order.status', $availableOrder) }}" style="display:inline">
             @csrf
             <input type="hidden" name="status" value="DECLINED">
-            <button class="btn ghost sm" type="submit">✕ Refuser</button>
+            <button class="btn ghost sm" type="submit">✕ {{ __('Refuser') }}</button>
         </form>
     </span>
 </div>
 @endif
 
 <div class="grid g4" style="margin-bottom:16px">
-    <x-stat label="Livraisons terminées" :value="$completedDeliveriesCount ?? 0" sub="Total historique" />
-    <x-stat label="Gains aujourd'hui" :value="\App\Support\Money::tnd($todayEarnings ?? 0)" sub="2,500 TND / course" />
-    <x-stat label="Gains cumulés" :value="\App\Support\Money::tnd($totalEarnings ?? 0)" sub="Historique complet" />
-    <x-stat label="Note moyenne" :value="$averageRating ? ('★ ' . number_format($averageRating, 1) . '/5') : '—'" sub="Évaluations clients" />
+    <x-stat :label="__('Livraisons terminées')" :value="$completedDeliveriesCount ?? 0" :sub="__('Total historique')" />
+    <x-stat :label="__('Gains aujourd\'hui')" :value="\App\Support\Money::tnd($todayEarnings ?? 0)" :sub="__('2,500 TND / course')" />
+    <x-stat :label="__('Gains cumulés')" :value="\App\Support\Money::tnd($totalEarnings ?? 0)" :sub="__('Historique complet')" />
+    <x-stat :label="__('Note moyenne')" :value="$averageRating ? ('★ ' . number_format($averageRating, 1) . '/5') : '—'" :sub="__('Évaluations clients')" />
 </div>
 
 <div class="cols">
@@ -100,8 +100,8 @@
     <x-card>
         @if($assignedOrders->isNotEmpty())
             <div class="row" style="margin-bottom:10px">
-                <h2>Courses assignées ({{ $assignedOrders->count() }})</h2>
-                <x-badge type="g">🛵 Assignées à {{ $user->name }}</x-badge>
+                <h2>{{ __('Courses assignées') }} ({{ $assignedOrders->count() }})</h2>
+                <x-badge type="g">🛵 {{ __('Assignées à :name', ['name' => $user->name]) }}</x-badge>
             </div>
 
             <div style="display:flex;flex-direction:column;gap:14px">
@@ -111,7 +111,7 @@
                     @endphp
                     <div style="padding:12px;border:1.5px solid {{ $isPendingMission ? 'var(--rust)' : 'var(--line)' }};border-radius:12px;background:{{ $ord->status === 'PICKED_UP' ? '#F6FAF3' : '#FFFDF8' }}">
                         <div class="row" style="margin-bottom:8px;gap:8px;flex-wrap:wrap">
-                            <strong>Course #{{ $ord->ref }}</strong>
+                            <strong>{{ __('Course') }} #{{ $ord->ref }}</strong>
                             <div style="display:flex;gap:6px;align-items:center">
                                 <x-badge :type="$ord->statusBadgeType()">{{ $ord->statusLabel() }}</x-badge>
                                 @if($ord->deliveryStatusLabel())
@@ -121,48 +121,48 @@
                         </div>
                         <div class="grid g2" style="margin-top:6px">
                             <div>
-                                <span class="mut">Point de retrait</span><br>
+                                <span class="mut">{{ __('Point de retrait') }}</span><br>
                                 <b>🍽️ {{ $ord->store->name }}</b><br>
-                                <span class="mut">{{ $ord->store->address ?? 'Centre-ville' }}</span>
+                                <span class="mut">{{ $ord->store->address ?? __('Centre-ville') }}</span>
                             </div>
                             <div>
-                                <span class="mut">Point de livraison</span><br>
-                                <b>🏠 {{ $ord->user->name ?? 'Client' }}</b>
+                                <span class="mut">{{ __('Point de livraison') }}</span><br>
+                                <b>🏠 {{ $ord->user->name ?? __('Client') }}</b>
                                 @if($ord->delivery_phone)
-                                    · <a href="tel:{{ $ord->delivery_phone }}" style="font-size:12.5px">📞 {{ $ord->delivery_phone }}</a>
+                                    · <a href="tel:{{ $ord->delivery_phone }}" style="font-size:12.5px" dir="ltr">📞 {{ $ord->delivery_phone }}</a>
                                 @endif
                                 <br>
                                 <span class="mut">{{ $ord->delivery_city }} · {{ $ord->delivery_landmark }}</span>
                             </div>
                         </div>
                         <div class="sum t" style="margin-top:10px">
-                            <span>Cash à encaisser au client</span>
+                            <span>{{ __('Cash à encaisser au client') }}</span>
                             <span>{{ \App\Support\Money::tnd($ord->total_millimes) }}</span>
                         </div>
 
                         @if($isPendingMission)
                             <div style="margin-top:10px;padding:10px;background:#FFF7EE;border:1px solid #E5C29F;border-radius:10px">
                                 <div style="font-size:12.5px;font-weight:700;margin-bottom:8px;color:var(--rust)">
-                                    🔔 Nouvelle mission affectée par {{ $ord->store->name }} — confirmez votre prise en charge :
+                                    🔔 {{ __('Nouvelle mission affectée par :store — confirmez votre prise en charge :', ['store' => $ord->store->name]) }}
                                 </div>
                                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
                                     <form method="POST" action="{{ route('courier.order.status', $ord) }}" style="display:inline">
                                         @csrf
                                         <input type="hidden" name="status" value="COURIER_ACCEPT">
-                                        <button class="btn olive sm glow" type="submit">✓ Accepter la mission</button>
+                                        <button class="btn olive sm glow" type="submit">✓ {{ __('Accepter la mission') }}</button>
                                     </form>
                                     <form method="POST" action="{{ route('courier.order.status', $ord) }}" style="display:inline-flex;gap:6px;align-items:center">
                                         @csrf
                                         <input type="hidden" name="status" value="COURIER_REFUSE">
-                                        <input type="text" name="reason" placeholder="Motif (facultatif)" style="padding:5px 8px;font-size:12px;border-radius:6px;border:1px solid #ccc;width:140px">
-                                        <button class="btn ghost sm" style="color:#C41317" type="submit" onclick="return confirm('Refuser cette mission ? Le restaurant sera averti.')">✕ Refuser</button>
+                                        <input type="text" name="reason" placeholder="{{ __('Motif (facultatif)') }}" style="padding:5px 8px;font-size:12px;border-radius:6px;border:1px solid #ccc;width:140px">
+                                        <button class="btn ghost sm" style="color:#C41317" type="submit" onclick="return confirm(@js(__('Refuser cette mission ? Le restaurant sera averti.')))">✕ {{ __('Refuser') }}</button>
                                     </form>
                                 </div>
                             </div>
                         @else
                             <div class="acts" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
                                 <x-btn :href="route('courier.delivery', $ord->id)" class="glow grad-animate">
-                                    🗺️ Suivre & mettre à jour les étapes
+                                    🗺️ {{ __('Suivre & mettre à jour les étapes') }}
                                 </x-btn>
                                 <x-btn variant="ghost" href="https://www.google.com/maps/dir/?api=1&destination={{ $ord->delivery_lat ?? 36.6191 }},{{ $ord->delivery_lng ?? 10.5012 }}" target="_blank">
                                     🧭 Google Maps
@@ -173,10 +173,10 @@
                 @endforeach
             </div>
         @else
-            <h2>Aucune course en cours</h2>
-            <p class="mut">Vous êtes {{ $isOnline ? 'disponible' : 'en pause' }}. Les commandes qui vous sont confiées par les restaurants apparaîtront ici automatiquement.</p>
+            <h2>{{ __('Aucune course en cours') }}</h2>
+            <p class="mut">{{ $isOnline ? __('Vous êtes disponible.') : __('Vous êtes en pause.') }} {{ __('Les commandes qui vous sont confiées par les restaurants apparaîtront ici automatiquement.') }}</p>
             <x-btn :href="route('courier.delivery')" variant="ghost" size="sm" style="margin-top:8px">
-                Voir la dernière course archivée
+                {{ __('Voir la dernière course archivée') }}
             </x-btn>
         @endif
     </x-card>
@@ -184,9 +184,9 @@
     {{-- Caisse Cash en direct --}}
     <x-card>
         <div style="display:flex;justify-content:space-between;align-items:center">
-            <h2>Mon cash en poche</h2>
+            <h2>{{ __('Mon cash en poche') }}</h2>
             <span class="bd {{ $isLimitExceeded ? 'r pulse' : ($cashPercent > 75 ? 'o' : 'g') }}">
-                {{ $cashPercent }} % du plafond
+                {{ __(':pct % du plafond', ['pct' => $cashPercent]) }}
             </span>
         </div>
 
@@ -199,20 +199,20 @@
         </div>
 
         <div style="display:flex;justify-content:space-between;font-size:12px" class="mut">
-            <span>0 TND</span>
-            <span>Plafond : <strong>{{ \App\Support\Money::tnd($cashLimit) }}</strong></span>
+            <span>{{ \App\Support\Money::tnd(0) }}</span>
+            <span>{{ __('Plafond') }} : <strong>{{ \App\Support\Money::tnd($cashLimit) }}</strong></span>
         </div>
 
         <p class="mut" style="font-size:12.5px;margin-top:10px">
-            Au-delà de {{ \App\Support\Money::tnd($cashLimit) }}, le système bloque automatiquement les nouvelles courses cash jusqu'à la remise au QG.
+            {{ __('Au-delà de :limit, le système bloque automatiquement les nouvelles courses cash jusqu\'à la remise au QG.', ['limit' => \App\Support\Money::tnd($cashLimit)]) }}
         </p>
 
         <div style="margin-top:12px;display:flex;gap:8px">
             <x-btn :href="route('courier.cash')" class="glow sm block" style="flex:1;text-align:center">
-                💵 Déposer le cash
+                💵 {{ __('Déposer le cash') }}
             </x-btn>
             <x-btn :href="route('courier.earnings')" variant="ghost" size="sm">
-                Historique des gains
+                {{ __('Historique des gains') }}
             </x-btn>
         </div>
     </x-card>
@@ -267,8 +267,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 const hasNow = !!doc.querySelector('.card.hot');
                 if (hasNow && !hadAvailable) {
                     hadAvailable = true;
-                    FromDarnaNotifier.send("🛵 Nouvelle course disponible !", {
-                        body: "Une commande est prête en cuisine pour livraison. Ouvrez pour accepter.",
+                    FromDarnaNotifier.send(@js('🛵 ' . __('Nouvelle course disponible !')), {
+                        body: @js(__('Une commande est prête en cuisine pour livraison. Ouvrez pour accepter.')),
                         soundType: 'urgent',
                         vibrate: [400, 200, 400]
                     });

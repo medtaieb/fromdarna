@@ -10,9 +10,9 @@
             ],
             'Finance' => [['partner.statements', 'Relevés et versements']],
         ]],
-        'courier' => ['Espace Livreur', [
-            'Service' => [['courier.dashboard', 'Ma course'], ['courier.delivery', 'Étapes de livraison', ['id' => 1041]], ['courier.incident', 'Signaler un incident']],
-            'Finance' => [['courier.earnings', 'Cash et gains'], ['courier.cash', 'Remise d’espèces']],
+        'courier' => [__('Espace Livreur'), [
+            __('Service') => [['courier.dashboard', __('Ma course')], ['courier.delivery', __('Étapes de livraison'), ['id' => 1041]], ['courier.incident', __('Signaler un incident')]],
+            __('Finance') => [['courier.earnings', __('Cash et gains')], ['courier.cash', __('Remise d’espèces')]],
         ]],
         'ops' => ['Espace Ops', [
             'Exploitation' => [['ops.dashboard', 'Tableau de bord'], ['ops.orders', 'Commandes'], ['ops.dispatch', 'Dispatch']],
@@ -28,6 +28,9 @@
 <aside class="side" aria-label="Navigation du portail">
     <a class="brand" href="{{ route('home') }}"><span class="logo" role="img" aria-label="Logo Cooked by Us"></span>Cooked by Us</a>
     <div class="role">{{ $title }}</div>
+    @if ($role === 'courier')
+        @include('partials.lang-switch')
+    @endif
 
     @foreach ($groups as $group => $items)
         <div class="sg">{{ $group }}</div>
@@ -38,6 +41,6 @@
     @endforeach
 
     <a class="sl" href="{{ route('logout') }}" style="margin-top:auto">
-        🚪 Se déconnecter
+        🚪 {{ __('Se déconnecter') }}
     </a>
 </aside>

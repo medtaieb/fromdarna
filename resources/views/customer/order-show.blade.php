@@ -1,5 +1,5 @@
 @extends('layouts.site')
-@section('title', 'Commande ' . $order->ref)
+@section('title', __('Commande') . ' ' . $order->ref)
 
 @push('styles')
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -17,7 +17,7 @@
 @endpush
 
 @section('content')
-<x-title :title="'Commande ' . $order->ref" :sub="$order->store->name . ' · passée le ' . $order->created_at->format('d/m/Y à H:i')">
+<x-title :title="__('Commande') . ' ' . $order->ref" :sub="$order->store->name . ' · ' . __('passée le :date à :time', ['date' => $order->created_at->format('d/m/Y'), 'time' => $order->created_at->format('H:i')])">
     <x-slot name="actions">
         <x-badge :type="$order->statusBadgeType()" id="order-status-badge">{{ $order->statusLabel() }}</x-badge>
     </x-slot>
@@ -36,7 +36,7 @@
         </div>
         <form method="POST" action="{{ route('notifications.readAll') }}">
             @csrf
-            <button class="btn ghost sm" type="submit">✓ Lu</button>
+            <button class="btn ghost sm" type="submit">✓ {{ __('Lu') }}</button>
         </form>
     </div>
 @endif
@@ -44,14 +44,14 @@
 <div class="cols">
     <x-card>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <h2 style="margin:0;">Où en est ma commande ?</h2>
+            <h2 style="margin:0;">{{ __('Où en est ma commande ?') }}</h2>
             <button id="btn-cust-notif" class="btn sm ghost" style="display:none;padding:3px 8px;font-size:12px;" type="button">
-                🔔 Activer alertes
+                🔔 {{ __('Activer alertes') }}
             </button>
         </div>
         @if($order->deliveryStatusLabel())
             <div style="margin:6px 0 12px;font-size:13px">
-                <strong>État livraison :</strong>
+                <strong>{{ __('État livraison :') }}</strong>
                 <x-badge :type="$order->deliveryStatusBadgeType()" id="delivery-status-badge">{{ $order->deliveryStatusLabel() }}</x-badge>
             </div>
         @endif
@@ -62,19 +62,19 @@
             if ($currentIdx === false) $currentIdx = 0;
         @endphp
         <x-timeline :current="$currentIdx" :steps="[
-            ['Commande reçue', 'Le restaurant a été prévenu.'],
-            ['En préparation', 'Prête dans ≈ ' . ($order->store->avg_prep_minutes ?? 15) . ' min.'],
-            ['Prête & Livreur affecté', 'Prise en charge par le livreur.'],
-            ['En route vers vous', 'Suivez la position du livreur.'],
-            ['Terminée / Livrée', 'Donnez le code au livreur et réglez en cash.'],
+            [__('Commande reçue'), __('Le restaurant a été prévenu.')],
+            [__('En préparation'), __('Prête dans ≈ :min min.', ['min' => $order->store->avg_prep_minutes ?? 15])],
+            [__('Prête & Livreur affecté'), __('Prise en charge par le livreur.')],
+            [__('En route vers vous'), __('Suivez la position du livreur.')],
+            [__('Terminée / Livrée'), __('Donnez le code au livreur et réglez en cash.')],
         ]" />
 
         {{-- ── Carte de suivi GPS en direct ── --}}
         <div style="margin-top:20px;border-top:1px dashed var(--line);padding-top:16px">
             <div style="display:flex;justify-content:space-between;align-items:center">
-                <h3 style="margin:0;font-size:16px">🗺️ Suivi de votre livraison sur la carte</h3>
+                <h3 style="margin:0;font-size:16px">🗺️ {{ __('Suivi de votre livraison sur la carte') }}</h3>
                 <span class="bd g" id="courier-live-pill" style="{{ $order->courier ? '' : 'display:none' }}">
-                    🛵 Livreur en direct
+                    🛵 {{ __('Livreur en direct') }}
                 </span>
             </div>
 
@@ -82,30 +82,30 @@
 
             <div id="courier-info-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 14px;background:{{ $order->courier ? '#F3F8F1' : 'var(--bg2)' }};border:1px solid {{ $order->courier ? '#C8DEC0' : 'var(--line)' }};border-radius:10px;font-size:13px;margin-top:8px;">
                 <span>
-                    🛵 <strong>Livreur assigné :</strong>
-                    <strong id="courier-name">{{ $order->courier?->name ?? 'En attente de sélection par le restaurant' }}</strong>
+                    🛵 <strong>{{ __('Livreur assigné :') }}</strong>
+                    <strong id="courier-name">{{ $order->courier?->name ?? __('En attente de sélection par le restaurant') }}</strong>
                     @if($order->courier?->phone)
-                        · <a id="courier-phone-link" href="tel:{{ $order->courier->phone }}" style="color:var(--olive);font-weight:700">📞 {{ $order->courier->phone }}</a>
+                        · <a id="courier-phone-link" href="tel:{{ $order->courier->phone }}" style="color:var(--olive);font-weight:700" dir="ltr">📞 {{ $order->courier->phone }}</a>
                     @else
                         <a id="courier-phone-link" href="#" style="display:none;color:var(--olive);font-weight:700"></a>
                     @endif
                 </span>
-                <span class="mut" id="courier-ping" style="font-size:12px">{{ $order->courier ? 'Position mise à jour en direct' : 'Affectation en cours' }}</span>
+                <span class="mut" id="courier-ping" style="font-size:12px">{{ $order->courier ? __('Position mise à jour en direct') : __('Affectation en cours') }}</span>
             </div>
         </div>
 
         @if(in_array($order->status, ['CANCELLED', 'REJECTED', 'FAILED']))
             <div class="flash warn" role="alert" style="margin-top:12px">
-                <strong>Commande {{ $order->statusLabel() }}.</strong>
+                <strong>{{ __('Commande') }} {{ $order->statusLabel() }}.</strong>
                 @if($order->rejection_reason || $order->cancellation_reason)
-                    <div style="margin-top:4px">Motif : {{ $order->rejection_reason ?? $order->cancellation_reason }}</div>
+                    <div style="margin-top:4px">{{ __('Motif') }} : {{ $order->rejection_reason ?? $order->cancellation_reason }}</div>
                 @endif
             </div>
         @endif
 
         @if($order->histories->isNotEmpty())
             <div style="margin-top:18px;border-top:1px dashed var(--line);padding-top:14px">
-                <h3 style="margin:0 0 10px;font-size:15px">🕒 Historique de ma commande</h3>
+                <h3 style="margin:0 0 10px;font-size:15px">🕒 {{ __('Historique de ma commande') }}</h3>
                 <div style="display:flex;flex-direction:column;gap:8px">
                     @foreach($order->histories as $hist)
                         <div style="display:flex;justify-content:space-between;gap:10px;padding:7px 10px;background:var(--bg2);border-radius:8px;font-size:12.5px">
@@ -121,17 +121,17 @@
     <div class="stack">
         @if($order->delivery_code && !in_array($order->status, ['DELIVERED', 'CANCELLED', 'REJECTED']))
         <x-card>
-            <h2>Code de livraison</h2>
-            <div class="code text-grad">{{ implode(' ', str_split($order->delivery_code)) }}</div>
-            <p class="mut">À donner au livreur à la remise de la commande.</p>
+            <h2>{{ __('Code de livraison') }}</h2>
+            <div class="code text-grad" dir="ltr">{{ implode(' ', str_split($order->delivery_code)) }}</div>
+            <p class="mut">{{ __('À donner au livreur à la remise de la commande.') }}</p>
         </x-card>
         @endif
 
         <x-card>
-            <h2>Détail de la commande</h2>
+            <h2>{{ __('Détail de la commande') }}</h2>
             <div class="mut" style="font-size:12.5px;margin-bottom:8px">
-                Mode : <b>{{ $order->fulfillmentLabel() }}</b> · Paiement : <b>{{ strtoupper($order->payment_method) }}</b> ({{ $order->payment_status }})
-                @if($order->distance_km !== null) · 📍 {{ $order->distance_km }} km @endif
+                {{ __('Mode') }} : <b>{{ $order->fulfillmentLabel() }}</b> · {{ __('Paiement') }} : <b>{{ strtoupper($order->payment_method) }}</b> ({{ __($order->payment_status) }})
+                @if($order->distance_km !== null) · 📍 {{ $order->distance_km }} {{ __('km') }} @endif
             </div>
             @foreach($order->items as $item)
                 <div class="sum">
@@ -144,15 +144,15 @@
                     <span>{{ \App\Support\Money::tnd($item->line_total_millimes) }}</span>
                 </div>
             @endforeach
-            <div class="sum"><span>Livraison ({{ $order->zone->name }})</span><span>{{ \App\Support\Money::tnd($order->delivery_fee_millimes) }}</span></div>
+            <div class="sum"><span>{{ __('Livraison') }} ({{ $order->zone->localized_name }})</span><span>{{ \App\Support\Money::tnd($order->delivery_fee_millimes) }}</span></div>
             @if(($order->discount_millimes ?? 0) > 0)
-                <div class="sum" style="color:#2E7D32"><span>Remise ({{ $order->promo_code }})</span><span>− {{ \App\Support\Money::tnd($order->discount_millimes) }}</span></div>
+                <div class="sum" style="color:#2E7D32"><span>{{ __('Remise') }} ({{ $order->promo_code }})</span><span>− {{ \App\Support\Money::tnd($order->discount_millimes) }}</span></div>
             @endif
-            <div class="sum t"><span>Total ({{ strtoupper($order->payment_method) }})</span><span>{{ \App\Support\Money::tnd($order->total_millimes) }}</span></div>
+            <div class="sum t"><span>{{ __('Total') }} ({{ strtoupper($order->payment_method) }})</span><span>{{ \App\Support\Money::tnd($order->total_millimes) }}</span></div>
 
             @if($order->delivery_landmark)
             <p class="mut" style="margin-top:8px;font-size:13px">
-                📍 Adresse : {{ $order->delivery_city }} · {{ $order->delivery_landmark }}
+                📍 {{ __('Adresse') }} : {{ $order->delivery_city }} · {{ $order->delivery_landmark }}
                 @if($order->delivery_building) · {{ $order->delivery_building }}@endif
             </p>
             @endif
@@ -160,11 +160,11 @@
 
         @if(Auth::check() && (int) $order->user_id === (int) Auth::id() && $order->status === 'DELIVERED')
             <x-card>
-                <h2>⭐ Évaluer votre expérience</h2>
+                <h2>⭐ {{ __('Évaluer votre expérience') }}</h2>
                 @if($order->review)
                     <div class="al g" style="font-size:13.5px">
                         <div>
-                            <div><b>Restaurant :</b> ★ {{ $order->review->store_rating }}/5 @if($order->review->courier_rating) · <b>Livreur :</b> ★ {{ $order->review->courier_rating }}/5 @endif</div>
+                            <div><b>{{ __('Restaurant') }} :</b> ★ {{ $order->review->store_rating }}/5 @if($order->review->courier_rating) · <b>{{ __('Livreur') }} :</b> ★ {{ $order->review->courier_rating }}/5 @endif</div>
                             @if($order->review->comment)<div style="margin-top:4px">« {{ $order->review->comment }} »</div>@endif
                         </div>
                     </div>
@@ -172,46 +172,46 @@
                     <form method="POST" action="{{ route('orders.review', $order) }}" enctype="multipart/form-data" class="stack" style="gap:10px">
                         @csrf
                         <label class="f">
-                            Note du restaurant ({{ $order->store->name }}) *
+                            {{ __('Note du restaurant') }} ({{ $order->store->name }}) *
                             <select name="store_rating" required>
-                                <option value="5">★★★★★ (5/5 — Excellent)</option>
-                                <option value="4">★★★★☆ (4/5 — Très bien)</option>
-                                <option value="3">★★★☆☆ (3/5 — Correct)</option>
-                                <option value="2">★★☆☆☆ (2/5 — Moyen)</option>
-                                <option value="1">★☆☆☆☆ (1/5 — Décevant)</option>
+                                <option value="5">★★★★★ (5/5 — {{ __('Excellent') }})</option>
+                                <option value="4">★★★★☆ (4/5 — {{ __('Très bien') }})</option>
+                                <option value="3">★★★☆☆ (3/5 — {{ __('Correct') }})</option>
+                                <option value="2">★★☆☆☆ (2/5 — {{ __('Moyen') }})</option>
+                                <option value="1">★☆☆☆☆ (1/5 — {{ __('Décevant') }})</option>
                             </select>
                         </label>
                         @if($order->courier_id)
                             <label class="f">
-                                Note du livreur ({{ $order->courier?->name ?? 'Livreur' }})
+                                {{ __('Note du livreur') }} ({{ $order->courier?->name ?? __('Livreur') }})
                                 <select name="courier_rating">
-                                    <option value="5">★★★★★ (5/5 — Rapide et aimable)</option>
-                                    <option value="4">★★★★☆ (4/5 — Très bien)</option>
-                                    <option value="3">★★★☆☆ (3/5 — Correct)</option>
-                                    <option value="2">★★☆☆☆ (2/5 — Moyen)</option>
-                                    <option value="1">★☆☆☆☆ (1/5 — Problème)</option>
+                                    <option value="5">★★★★★ (5/5 — {{ __('Rapide et aimable') }})</option>
+                                    <option value="4">★★★★☆ (4/5 — {{ __('Très bien') }})</option>
+                                    <option value="3">★★★☆☆ (3/5 — {{ __('Correct') }})</option>
+                                    <option value="2">★★☆☆☆ (2/5 — {{ __('Moyen') }})</option>
+                                    <option value="1">★☆☆☆☆ (1/5 — {{ __('Problème') }})</option>
                                 </select>
                             </label>
                         @endif
-                        <textarea name="comment" placeholder="Partagez votre avis (goût, température, ponctualité...)" rows="2"></textarea>
-                        <label class="f" style="font-size:12.5px">Photo (optionnel) <input type="file" name="photo" accept="image/*"></label>
-                        <button type="submit" class="btn olive sm block">Envoyer mon avis ⭐</button>
+                        <textarea name="comment" placeholder="{{ __('Partagez votre avis (goût, température, ponctualité...)') }}" rows="2"></textarea>
+                        <label class="f" style="font-size:12.5px">{{ __('Photo (optionnel)') }} <input type="file" name="photo" accept="image/*"></label>
+                        <button type="submit" class="btn olive sm block">{{ __('Envoyer mon avis') }} ⭐</button>
                     </form>
                 @endif
             </x-card>
         @endif
 
         @if(Auth::check() && (int) $order->user_id === (int) Auth::id() && $order->canCustomerCancel())
-            <x-card style="border-left:4px solid #C41317">
-                <h3 style="margin:0 0 8px;font-size:15px">Annuler ma commande</h3>
+            <x-card style="border-inline-start:4px solid #C41317">
+                <h3 style="margin:0 0 8px;font-size:15px">{{ __('Annuler ma commande') }}</h3>
                 <p class="mut" style="font-size:12.5px;margin:0 0 10px">
-                    L'annulation est possible tant que la commande n'a pas été récupérée par le livreur.
+                    {{ __('L\'annulation est possible tant que la commande n\'a pas été récupérée par le livreur.') }}
                 </p>
                 <form method="POST" action="{{ route('orders.cancel', $order) }}" class="stack" style="gap:8px">
                     @csrf
-                    <input type="text" name="reason" placeholder="Motif d'annulation (facultatif)" maxlength="255">
-                    <button class="btn red sm block" type="submit" onclick="return confirm('Confirmer l’annulation de cette commande ?')">
-                        ✕ Annuler la commande
+                    <input type="text" name="reason" placeholder="{{ __('Motif d\'annulation (facultatif)') }}" maxlength="255">
+                    <button class="btn red sm block" type="submit" onclick="return confirm(@js(__('Confirmer l’annulation de cette commande ?')))">
+                        ✕ {{ __('Annuler la commande') }}
                     </button>
                 </form>
             </x-card>
@@ -219,11 +219,11 @@
 
         <form method="POST" action="{{ route('orders.reorder', $order) }}">
             @csrf
-            <button type="submit" class="btn olive block glow">🔄 Commander à nouveau</button>
+            <button type="submit" class="btn olive block glow">🔄 {{ __('Commander à nouveau') }}</button>
         </form>
-        <x-btn variant="ghost" :href="route('help')">📩 Signaler un problème / Réclamation</x-btn>
-        <x-btn variant="ghost" :href="'https://wa.me/' . config('cooked.whatsapp', '21620000000')">Contacter le support WhatsApp</x-btn>
-        <x-btn variant="ghost" :href="route('store', $order->store_id)" class="glow">Recommander chez {{ $order->store->name }}</x-btn>
+        <x-btn variant="ghost" :href="route('help')">📩 {{ __('Signaler un problème / Réclamation') }}</x-btn>
+        <x-btn variant="ghost" :href="'https://wa.me/' . config('cooked.whatsapp', '21620000000')">{{ __('Contacter le support WhatsApp') }}</x-btn>
+        <x-btn variant="ghost" :href="route('store', $order->store_id)" class="glow">{{ __('Recommander chez :store', ['store' => $order->store->name]) }}</x-btn>
     </div>
 </div>
 
@@ -261,7 +261,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     const mStore = L.marker([sLat, sLng], { icon: storeIcon }).addTo(map).bindPopup("<b>{{ addslashes($order->store->name) }}</b>");
-    const mCust  = L.marker([cLat, cLng], { icon: custIcon }).addTo(map).bindPopup("<b>Votre adresse de livraison</b>");
+    const mCust  = L.marker([cLat, cLng], { icon: custIcon }).addTo(map).bindPopup('<b>' + @js(__('Votre adresse de livraison')) + '</b>');
     let mCourier = null;
     let trackLine = null;
 
@@ -280,8 +280,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 FromDarnaNotifier.requestPermission(function (perm) {
                     if (perm === "granted") {
                         btnCustNotif.style.display = 'none';
-                        FromDarnaNotifier.send("✓ Suivi activé !", {
-                            body: "Vous serez prévenu(e) à chaque étape de votre commande.",
+                        FromDarnaNotifier.send(@js('✓ ' . __('Suivi activé !')), {
+                            body: @js(__('Vous serez prévenu(e) à chaque étape de votre commande.')),
                             soundType: 'success'
                         });
                     }
@@ -299,24 +299,24 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (data.status && data.status !== currentStatus) {
                     // Notifier le client du changement d'étape
                     if (data.status === 'ACCEPTED') {
-                        FromDarnaNotifier.send("👨‍🍳 Commande acceptée !", {
-                            body: "Le restaurant a validé et prépare vos plats.",
+                        FromDarnaNotifier.send(@js('👨‍🍳 ' . __('Commande acceptée !')), {
+                            body: @js(__('Le restaurant a validé et prépare vos plats.')),
                             soundType: 'success'
                         });
                     } else if (data.status === 'READY') {
-                        FromDarnaNotifier.send("🍽️ Vos plats sont prêts !", {
-                            body: "Votre commande est prête, le livreur la récupère.",
+                        FromDarnaNotifier.send(@js('🍽️ ' . __('Vos plats sont prêts !')), {
+                            body: @js(__('Votre commande est prête, le livreur la récupère.')),
                             soundType: 'default'
                         });
                     } else if (data.status === 'PICKED_UP') {
-                        FromDarnaNotifier.send("🛵 Livreur en route !", {
-                            body: "Le livreur arrive avec votre repas à votre porte.",
+                        FromDarnaNotifier.send(@js('🛵 ' . __('Livreur en route !')), {
+                            body: @js(__('Le livreur arrive avec votre repas à votre porte.')),
                             soundType: 'urgent',
                             vibrate: [300, 150, 300]
                         });
                     } else if (data.status === 'DELIVERED') {
-                        FromDarnaNotifier.send("✅ Commande livrée !", {
-                            body: "Bon appétit de la part de toute l'équipe FromDarna !",
+                        FromDarnaNotifier.send(@js('✅ ' . __('Commande livrée !')), {
+                            body: @js(__('Bon appétit de la part de toute l\'équipe FromDarna !')),
                             soundType: 'success'
                         });
                     }
@@ -344,7 +344,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         phoneLink.textContent = ' · 📞 ' + data.courier.phone;
                         phoneLink.style.display = 'inline';
                     }
-                    document.getElementById('courier-ping').textContent = 'Signal : ' + data.courier.last_ping;
+                    document.getElementById('courier-ping').textContent = @js(__('Signal') . ' : ') + data.courier.last_ping;
 
                     if (data.courier.lat && data.courier.lng) {
                         const courierLat = data.courier.lat;
@@ -353,7 +353,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         if (!mCourier) {
                             mCourier = L.marker([courierLat, courierLng], { icon: courierIcon })
                                 .addTo(map)
-                                .bindPopup(`<b>🛵 ${data.courier.name}</b><br>Livreur FromDarna`);
+                                .bindPopup(`<b>🛵 ${data.courier.name}</b><br>` + @js(__('Livreur FromDarna')));
                         } else {
                             mCourier.setLatLng([courierLat, courierLng]);
                         }

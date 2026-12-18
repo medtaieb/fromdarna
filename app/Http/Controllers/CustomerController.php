@@ -125,7 +125,7 @@ class CustomerController extends Controller
         }
 
         if (!$store) {
-            return redirect()->route('feed')->with('info', 'Aucun établissement disponible pour le moment.');
+            return redirect()->route('feed')->with('info', __('Aucun établissement disponible pour le moment.'));
         }
 
         $cartItems = \App\Models\CartItem::with('product')
@@ -159,11 +159,11 @@ class CustomerController extends Controller
         $existing = Favorite::where('user_id', $user->id)->where('store_id', $store->id)->first();
         if ($existing) {
             $existing->delete();
-            return back()->with('info', "« {$store->name} » retiré de vos favoris.");
+            return back()->with('info', __('« :name » retiré de vos favoris.', ['name' => $store->name]));
         }
 
         Favorite::create(['user_id' => $user->id, 'store_id' => $store->id]);
-        return back()->with('success', "♥ « {$store->name} » ajouté à vos favoris !");
+        return back()->with('success', __('♥ « :name » ajouté à vos favoris !', ['name' => $store->name]));
     }
 
     public function toggleFavoriteProduct(Product $product)
@@ -172,11 +172,11 @@ class CustomerController extends Controller
         $existing = Favorite::where('user_id', $user->id)->where('product_id', $product->id)->first();
         if ($existing) {
             $existing->delete();
-            return back()->with('info', "« {$product->name} » retiré de vos favoris.");
+            return back()->with('info', __('« :name » retiré de vos favoris.', ['name' => $product->name]));
         }
 
         Favorite::create(['user_id' => $user->id, 'product_id' => $product->id]);
-        return back()->with('success', "♥ « {$product->name} » ajouté à vos plats favoris !");
+        return back()->with('success', __('♥ « :name » ajouté à vos plats favoris !', ['name' => $product->name]));
     }
 
     public function cart() { return view('customer.cart'); }
@@ -208,7 +208,7 @@ class CustomerController extends Controller
 
         $order = Order::findOrFail($validated['order_id']);
         if ((int) $order->user_id !== (int) $user->id) {
-            abort(403, 'Vous ne pouvez ouvrir une réclamation que sur vos propres commandes.');
+            abort(403, __('Vous ne pouvez ouvrir une réclamation que sur vos propres commandes.'));
         }
 
         $photoPath = null;
@@ -241,7 +241,7 @@ class CustomerController extends Controller
             $order->id
         );
 
-        return back()->with('success', "Votre réclamation #{$complaint->id} a été enregistrée. L'équipe FromDarna vous répondra rapidement.");
+        return back()->with('success', __('Votre réclamation #:id a été enregistrée. L\'équipe FromDarna vous répondra rapidement.', ['id' => $complaint->id]));
     }
 
     /**
@@ -280,7 +280,7 @@ class CustomerController extends Controller
     {
         $user = Auth::user();
         if (!$user) {
-            return redirect()->route('login')->with('warning', 'Veuillez vous connecter pour modifier votre profil.');
+            return redirect()->route('login')->with('warning', __('Veuillez vous connecter pour modifier votre profil.'));
         }
 
         $validated = $request->validate([
@@ -303,7 +303,11 @@ class CustomerController extends Controller
             'notify_marketing' => $request->boolean('notify_marketing'),
         ]);
 
-        return back()->with('success', 'Votre profil et vos préférences ont été enregistrés.');
+        // La langue choisie dans le compte s'applique tout de suite (et remplace le choix du bouton FR / ع)
+        session(['locale' => $validated['language']]);
+        app()->setLocale($validated['language']);
+
+        return back()->with('success', __('Votre profil et vos préférences ont été enregistrés.'));
     }
 
     /**
@@ -313,7 +317,7 @@ class CustomerController extends Controller
     {
         $user = Auth::user();
         if (!$user) {
-            return redirect()->route('login')->with('warning', 'Veuillez vous connecter pour enregistrer une adresse.');
+            return redirect()->route('login')->with('warning', __('Veuillez vous connecter pour enregistrer une adresse.'));
         }
 
         $validated = $request->validate([
@@ -353,7 +357,7 @@ class CustomerController extends Controller
             'is_default' => $isDefault || $user->addresses()->count() === 0,
         ]);
 
-        return back()->with('success', 'Nouvelle adresse ajoutée avec succès.');
+        return back()->with('success', __('Nouvelle adresse ajoutée avec succès.'));
     }
 
     /**
@@ -385,7 +389,7 @@ class CustomerController extends Controller
 
         $address->update($validated);
 
-        return back()->with('success', 'Adresse mise à jour.');
+        return back()->with('success', __('Adresse mise à jour.'));
     }
 
     /**
@@ -406,7 +410,7 @@ class CustomerController extends Controller
             $firstRemaining->update(['is_default' => true]);
         }
 
-        return back()->with('info', 'Adresse supprimée.');
+        return back()->with('info', __('Adresse supprimée.'));
     }
 
     /**
@@ -426,6 +430,6 @@ class CustomerController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('home')->with('info', 'Votre compte et vos données ont été définitivement supprimés.');
+        return redirect()->route('home')->with('info', __('Votre compte et vos données ont été définitivement supprimés.'));
     }
 }
