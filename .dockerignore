@@ -1,0 +1,9 @@
+.git
+node_modules
+mobile-android/node_modules
+mobile-android/android
+storage/logs/*.log
+storage/framework/sessions/*
+storage/framework/views/*
+storage/framework/cache/data/*
+.env
